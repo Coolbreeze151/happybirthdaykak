@@ -10,7 +10,11 @@ const S = 116; // cat size, px
 const SPEED = 120; // walking speed, px per second
 const VISITS_KEY = "kak-cat-visits-v1";
 const TIP_KEY = "kak-cat-tip-v1";
+const LASER_TIP_KEY = "kak-cat-laser-tip-v1";
 const IDLE_MS = 18000; // reading quietly this long brings the cat back for company
+const LASER_HOLD_MS = 380; // press and hold the paper this long to switch the laser dot on
+const LASER_SLOP = 10; // px a finger may wander during that hold (more is a scroll)
+const SWAT_REACH = S * 1.7; // touches this close to a sitting cat get swatted at
 
 /**
  * Each time a letter opens, the cat drops by with a little scene:
@@ -24,6 +28,8 @@ const IDLE_MS = 18000; // reading quietly this long brings the cat back for comp
  *   zoomies  a mad dash back and forth, skidding at each end
  *   groom    sits for a wash: licks a paw, eyes shut, very busy
  *   belly    flops over, paws up; rub the belly and spring the trap
+ *   hide     "hide & seek?", then dashes off to hide behind the "Back to all
+ *            letters" button, tail sticking out; tap the tail to find it
  *   love     (the last letter) sits with her as hearts float up
  *
  * Re-opening a letter brings a different scene, so re-reading never repeats.
@@ -33,12 +39,15 @@ const IDLE_MS = 18000; // reading quietly this long brings the cat back for comp
  *   - drag it upwards to pick it up: it dangles, long and surprised, swinging
  *     as she moves it; let go and it drops, lands on its feet, shakes itself
  *     off, says "hmph!", forgives her with a slow blink, and stalks off
- *   - its eyes follow wherever she touches
+ *   - its eyes follow wherever she touches; touch close to a sitting cat and
+ *     it swats at her finger
+ *   - press and hold the paper: a laser dot appears under her finger, and the
+ *     cat comes running to chase it; lift the finger and it looks around, puzzled
  * And if she reads quietly for a while, it sneaks back to curl up beside her,
  * startling awake when she scrolls or touches the screen.
  */
-type Mode = "stroll" | "peek" | "yarn" | "hang" | "nap" | "pounce" | "zoomies" | "groom" | "belly" | "love";
-const POOL: Mode[] = ["stroll", "peek", "yarn", "belly", "hang", "nap", "groom", "pounce", "zoomies"];
+type Mode = "stroll" | "peek" | "yarn" | "hang" | "nap" | "pounce" | "zoomies" | "groom" | "belly" | "hide" | "love";
+const POOL: Mode[] = ["stroll", "peek", "yarn", "belly", "hang", "hide", "nap", "groom", "pounce", "zoomies"];
 
 type Flip = "none" | "mirror" | "upside";
 type Prop = "yarn" | "butterfly" | null;
@@ -59,11 +68,11 @@ function nextVisit(seed: number): number {
   }
 }
 
-/** True exactly once, ever: the first time the cat can hint that it can be picked up. */
-function takeTip(): boolean {
+/** True exactly once, ever, per tip: the first chance the cat gets to share it. */
+function takeTip(key: string): boolean {
   try {
-    if (localStorage.getItem(TIP_KEY)) return false;
-    localStorage.setItem(TIP_KEY, "1");
+    if (localStorage.getItem(key)) return false;
+    localStorage.setItem(key, "1");
     return true;
   } catch {
     return false;
@@ -72,7 +81,21 @@ function takeTip(): boolean {
 
 type Api = { grab: (px: number, py: number) => void; move: (px: number, py: number, vx: number) => void; release: () => void };
 
-export function CatVisit({ seed, finale, label, scrollRef }: { seed: number; finale: boolean; label: string; scrollRef?: RefObject<HTMLElement | null> }) {
+/** Is this touch on something she means to press (a button, link or field)? */
+const onControl = (t: EventTarget | null) => t instanceof Element && !!t.closest("button, a, input, textarea, select, label, [role=button]");
+
+type Props = {
+  seed: number;
+  finale: boolean;
+  label: string;
+  scrollRef?: RefObject<HTMLElement | null>;
+  /** Hide & seek: told when the cat goes into (true) or comes out of (false) hiding. */
+  onHiding?: (hiding: boolean) => void;
+  /** Hide & seek: CatVisit puts its "found you" handler here, for the hiding spot to call with its position. */
+  seekRef?: RefObject<((spot: DOMRect) => void) | null>;
+};
+
+export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: Props) {
   const reduce = useReducedMotion();
   const stage = useRef<HTMLDivElement>(null);
   const safeTop = useRef<HTMLDivElement>(null);
@@ -86,6 +109,9 @@ export function CatVisit({ seed, finale, label, scrollRef }: { seed: number; fin
   const propY = useMotionValue(0);
   // A ball rolls: its spin follows how far it has travelled.
   const propSpin = useTransform(propX, (v) => (v / 15) * (180 / Math.PI));
+  const dotX = useMotionValue(-999);
+  const dotY = useMotionValue(0);
+  const catEl = useRef<HTMLDivElement>(null);
 
   const [visible, setVisible] = useState(false);
   const [pose, setPose] = useState<Pose>("walk");
@@ -100,6 +126,8 @@ export function CatVisit({ seed, finale, label, scrollRef }: { seed: number; fin
   const [emote, setEmote] = useState<{ id: number; text: string } | null>(null);
   const [prints, setPrints] = useState<Mark[]>([]);
   const [puffs, setPuffs] = useState<Mark[]>([]);
+  const [laserOn, setLaserOn] = useState(false);
+  const [swat, setSwat] = useState({ n: 0, dir: 1 });
 
   const holdUntil = useRef(0);
   const interrupt = useRef<(() => void) | null>(null);
@@ -185,7 +213,8 @@ export function CatVisit({ seed, finale, label, scrollRef }: { seed: number; fin
         // The very first time she sees it sit, it lets her know it can be picked up.
         if (tipPending) {
           tipPending = false;
-          if (takeTip()) setTimeout(() => !run.dead && say("psst… lift me ↑", 2600), 1900);
+          const tip = takeTip(TIP_KEY) ? "psst… lift me ↑" : takeTip(LASER_TIP_KEY) ? "psst… hold a finger on the paper" : null;
+          if (tip) setTimeout(() => !run.dead && say(tip, 2800), 1900);
         }
       };
       /** Walk (or trot) to x, easing in and out. A gentle walk can be interrupted by a tap: she sits for a cuddle, then carries on. */
@@ -236,7 +265,14 @@ export function CatVisit({ seed, finale, label, scrollRef }: { seed: number; fin
     type Kit = ReturnType<typeof kit>;
 
     /** Start a scene, cutting short whatever the cat was doing. */
+    let hidden = false;
+    const setHidden = (h: boolean) => {
+      if (hidden === h) return;
+      hidden = h;
+      onHiding?.(h);
+    };
     const play = (scene: (k: Kit) => Promise<void>) => {
+      setHidden(false);
       current.dead = true;
       current.stop();
       interrupt.current = null;
@@ -457,6 +493,23 @@ export function CatVisit({ seed, finale, label, scrollRef }: { seed: number; fin
         await walkTo(offR);
       },
 
+      async hide({ walkTo, plop, hold, arrive }) {
+        x.set(offL);
+        y.set(ground);
+        arrive();
+        await walkTo(W * 0.5 - S / 2);
+        await plop(0.5);
+        say("hide & seek?", 1900);
+        await hold(2000);
+        setExcited(true);
+        await walkTo(offR, 3.2, false);
+        setExcited(false);
+        // Now hiding behind the button at the end of the letter, tail out.
+        // Settle the scene first: play() clears the hiding spot when a scene starts.
+        companyDone = true;
+        setHidden(true);
+      },
+
       async love({ walkTo, plop, wait, hold, arrive }) {
         x.set(offL);
         y.set(ground);
@@ -490,6 +543,7 @@ export function CatVisit({ seed, finale, label, scrollRef }: { seed: number; fin
       setExcited(false);
       haptic.stamp();
       getScore().stamp();
+      getScore().meow();
       await plop();
       await go(rot, [0, -10, 10, -8, 8, -4, 0], { duration: 0.6, ease: "easeInOut" });
       say("hmph!", 1400);
@@ -534,6 +588,170 @@ export function CatVisit({ seed, finale, label, scrollRef }: { seed: number; fin
         play(dropped);
       },
     };
+
+    // --- Hide & seek: found! ---------------------------------------------------
+    /** Pops up from behind the hiding spot, delighted to be found, then trots off. */
+    const found = (spot: DOMRect) => async ({ go, wait, hold, arrive }: Kit) => {
+      const box = stage.current!.getBoundingClientRect();
+      setPose("peek");
+      setFlip("none");
+      setExcited(true);
+      x.set(clamp(spot.left - box.left + spot.width / 2 - S / 2, 6, W - S - 6));
+      y.set(spot.bottom - box.top);
+      arrive();
+      haptic.success();
+      await go(y, spot.top - box.top - S * 0.62, { type: "spring", stiffness: 320, damping: 15 });
+      say("found me!", 1500);
+      setCheer((c) => c + 1);
+      await wait(600);
+      setCheer((c) => c + 1);
+      setExcited(false);
+      setKiss((k) => k + 1);
+      await hold(1500);
+      // The hiding spot is mid-letter, so ducking back down is the exit.
+      await go(y, spot.bottom - box.top, { duration: 0.28, ease: "easeIn" });
+    };
+    if (seekRef) seekRef.current = (spot) => play(found(spot));
+
+    // --- The laser dot ----------------------------------------------------------
+    let laser: { x: number; y: number } | null = null;
+    const chase = async ({ wait, go, hold, walkTo }: Kit) => {
+      if (!live.current.visible) {
+        x.set(laser && laser.x < W / 2 ? offL : offR);
+        y.set(ground);
+      }
+      setVisible(true);
+      setProp(null);
+      setExcited(true);
+      setLookUp(false);
+      rot.set(0);
+      squash.set(1);
+      if (y.get() !== ground) await go(y, ground, { duration: 0.25, ease: "easeIn" });
+      let pose: Pose | null = null;
+      const pose1 = (p: Pose) => {
+        if (pose !== p) setPose((pose = p));
+      };
+      let still = 0;
+      let last = performance.now();
+      while (laser) {
+        await wait(16);
+        const now = performance.now();
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        if (!laser) break;
+        const target = clamp(laser.x - S / 2, -S * 0.3, W - S * 0.7);
+        const d = target - x.get();
+        if (Math.abs(d) > 14) {
+          // Run for it.
+          if (pose !== "walk") {
+            setPace(3.2);
+            lastPrint = x.get();
+          }
+          pose1("walk");
+          setFlip(d < 0 ? "mirror" : "none");
+          walking = true;
+          x.set(x.get() + Math.sign(d) * Math.min(Math.abs(d), SPEED * 3.4 * dt));
+          still = 0;
+        } else {
+          // Right under it: sit, stare, wiggle… and pounce if it stays low and still.
+          walking = false;
+          if (pose !== "sit") puff(x.get() + S / 2);
+          pose1("sit");
+          setFlip("none");
+          setLook(clamp((laser.x - (x.get() + S / 2)) / 60, -1, 1));
+          setLookUp(laser.y < ground);
+          still += dt;
+          if (still > 0.9 && laser.y > ground - S * 0.6) {
+            still = -0.8;
+            say("!", 700);
+            haptic.tick();
+            await go(squash, [1, 0.86, 1], { duration: 0.25, ease: "easeInOut" });
+            void go(rot, [0, -8, 6, 0], { duration: 0.45, ease: "easeOut" });
+            await go(y, [ground, ground - 46, ground], { duration: 0.45, times: [0, 0.4, 1], ease: "easeOut" });
+            puff(x.get() + S / 2);
+          }
+        }
+      }
+      // The dot vanished. Where did it go?
+      walking = false;
+      setExcited(false);
+      setPose("sit");
+      setFlip("none");
+      setLookUp(false);
+      say("?", 1200);
+      setLook(-0.9);
+      await hold(800);
+      setLook(0.9);
+      await hold(800);
+      setLook(0);
+      await hold(700);
+      await walkTo(x.get() + S / 2 < W / 2 ? offL : offR);
+    };
+
+    let pending: { id: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null = null;
+    const bodySelect = { user: "", webkit: "" };
+    const laserStart = (px: number, py: number) => {
+      const box = stage.current!.getBoundingClientRect();
+      laser = { x: px - box.left, y: py - box.top };
+      dotX.set(laser.x);
+      dotY.set(laser.y);
+      setLaserOn(true);
+      haptic.tap();
+      // Holding still on text would start a selection; while the dot is on, nothing selects.
+      window.getSelection()?.removeAllRanges();
+      const st = document.body.style as CSSStyleDeclaration & { webkitUserSelect: string };
+      bodySelect.user = st.userSelect;
+      bodySelect.webkit = st.webkitUserSelect;
+      st.userSelect = "none";
+      st.webkitUserSelect = "none";
+      play(chase);
+    };
+    const laserEnd = () => {
+      if (pending) clearTimeout(pending.timer);
+      pending = null;
+      if (!laser) return;
+      laser = null;
+      setLaserOn(false);
+      const st = document.body.style as CSSStyleDeclaration & { webkitUserSelect: string };
+      st.userSelect = bodySelect.user;
+      st.webkitUserSelect = bodySelect.webkit;
+    };
+    const onDown = (e: PointerEvent) => {
+      if (!e.isPrimary || onControl(e.target) || catEl.current?.contains(e.target as Node)) return;
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      const { clientX, clientY, pointerId } = e;
+      if (pending) clearTimeout(pending.timer);
+      pending = { id: pointerId, x: clientX, y: clientY, timer: setTimeout(() => {
+        pending = null;
+        laserStart(clientX, clientY);
+      }, LASER_HOLD_MS) };
+    };
+    const onMove = (e: PointerEvent) => {
+      if (pending && pending.id === e.pointerId && Math.hypot(e.clientX - pending.x, e.clientY - pending.y) > LASER_SLOP) {
+        clearTimeout(pending.timer);
+        pending = null;
+      }
+      if (laser) {
+        const box = stage.current!.getBoundingClientRect();
+        laser = { x: e.clientX - box.left, y: e.clientY - box.top };
+        dotX.set(laser.x);
+        dotY.set(laser.y);
+      }
+    };
+    // While the dot is on, a moving finger steers it instead of scrolling the letter.
+    const noScroll = (e: TouchEvent) => {
+      if (laser && e.cancelable) e.preventDefault();
+    };
+    const noMenu = (e: Event) => {
+      if (laser || pending) e.preventDefault();
+    };
+    window.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", laserEnd);
+    window.addEventListener("pointercancel", laserEnd);
+    window.addEventListener("blur", laserEnd);
+    document.addEventListener("touchmove", noScroll, { passive: false });
+    document.addEventListener("contextmenu", noMenu);
 
     // --- Company while she reads ---------------------------------------------
     let lastActive = Date.now();
@@ -590,10 +808,20 @@ export function CatVisit({ seed, finale, label, scrollRef }: { seed: number; fin
       clearInterval(idle);
       scroller?.removeEventListener("scroll", activity);
       window.removeEventListener("pointerdown", activity, true);
+      window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", laserEnd);
+      window.removeEventListener("pointercancel", laserEnd);
+      window.removeEventListener("blur", laserEnd);
+      document.removeEventListener("touchmove", noScroll);
+      document.removeEventListener("contextmenu", noMenu);
+      laserEnd();
+      setHidden(false);
+      if (seekRef) seekRef.current = null;
       interrupt.current?.();
       api.current = null;
     };
-  }, [seed, finale, reduce, scrollRef, x, y, rot, squash, propX, propY]);
+  }, [seed, finale, reduce, scrollRef, onHiding, seekRef, x, y, rot, squash, propX, propY, dotX, dotY]);
 
   // --- iPhone: keep a drag on the cat from turning into a scroll -------------
   // Safari can start scrolling (and cancel the pointer) before the drag gets far
@@ -617,6 +845,14 @@ export function CatVisit({ seed, finale, label, scrollRef }: { seed: number; fin
       const { visible: v, pose: p, flip: f } = live.current;
       if (!v || p === "walk" || p === "dangle") return;
       const cx = x.get() + S / 2;
+      // A finger close to a sitting cat gets swatted at.
+      const near = Math.hypot(e.clientX - cx, e.clientY - (y.get() + S * 0.6)) < SWAT_REACH;
+      if (p === "sit" && f === "none" && near && !catEl.current?.contains(e.target as Node) && !onControl(e.target)) {
+        const dir = e.clientX < cx ? -1 : 1;
+        setSwat((s) => ({ n: s.n + 1, dir }));
+        animate(rot, [0, 6 * dir, 0], { duration: 0.55, ease: "easeOut" });
+        haptic.tick();
+      }
       const dx = Math.max(-1, Math.min(1, (e.clientX - cx) / 140));
       setLook(dx);
       setLookUp(f !== "upside" && e.clientY < y.get() + S * 0.3);
@@ -631,7 +867,7 @@ export function CatVisit({ seed, finale, label, scrollRef }: { seed: number; fin
       clearTimeout(reset);
       window.removeEventListener("pointerdown", onTouch, true);
     };
-  }, [reduce, x, y]);
+  }, [reduce, x, y, rot]);
 
   if (reduce) return null;
 
@@ -713,6 +949,7 @@ export function CatVisit({ seed, finale, label, scrollRef }: { seed: number; fin
 
       {visible && (
         <motion.div
+          ref={catEl}
           className="pointer-events-auto absolute top-0 left-0 touch-none select-none [-webkit-touch-callout:none]"
           style={{
             x,
@@ -767,6 +1004,8 @@ export function CatVisit({ seed, finale, label, scrollRef }: { seed: number; fin
               cheer={cheer}
               kiss={kiss}
               excited={excited}
+              swat={swat.n}
+              swatDir={swat.dir}
               className="h-full w-full drop-shadow-[0_6px_10px_rgba(43,42,51,0.25)]"
               label={label}
               onPet={() => {
@@ -795,6 +1034,29 @@ export function CatVisit({ seed, finale, label, scrollRef }: { seed: number; fin
           </AnimatePresence>
         </motion.div>
       )}
+
+      {/* The laser dot, under her finger, above the cat */}
+      <AnimatePresence>
+        {laserOn && (
+          <motion.div
+            key="dot"
+            className="absolute top-0 left-0"
+            style={{ x: dotX, y: dotY }}
+            initial={{ opacity: 0, scale: 0.3 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.3, transition: { duration: 0.15 } }}
+            transition={{ type: "spring", stiffness: 500, damping: 26 }}
+            aria-hidden
+          >
+            <motion.span
+              className="absolute -top-5 -left-5 block size-10 rounded-full bg-redpen/25 blur-[3px]"
+              animate={{ scale: [0.85, 1.15, 0.85] }}
+              transition={{ duration: 0.9, repeat: Infinity, ease: "easeInOut" }}
+            />
+            <span className="absolute -top-[7px] -left-[7px] block size-[14px] rounded-full bg-redpen shadow-[0_0_10px_3px_rgba(216,67,61,0.55)] ring-2 ring-white/70" />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 }

@@ -338,6 +338,9 @@ export function LetterSheet({ letter, index, total, shared, catLabel, next, onCl
   const titleY = useTransform(scrollY, [170, 250], [8, 0]);
   const love = !!letter.finale;
   const [marked, setMarked] = useState(false);
+  // Hide & seek: the cat hides behind the "Back to all letters" button.
+  const [hiding, setHiding] = useState(false);
+  const seek = useRef<((spot: DOMRect) => void) | null>(null);
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: 0 });
@@ -507,21 +510,73 @@ export function LetterSheet({ letter, index, total, shared, catLabel, next, onCl
                   {next.label}
                 </motion.button>
               )}
-              <button
-                type="button"
-                onClick={onClose}
-                className="h-14 w-full rounded-full border border-paper-ink/15 bg-paper text-[16px] font-medium active:bg-paper-ink/5"
-              >
-                Back to all letters
-              </button>
+              <div className="relative">
+                <HidingTail hiding={hiding} onFind={(spot) => seek.current?.(spot)} />
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="relative z-10 h-14 w-full rounded-full border border-paper-ink/15 bg-paper text-[16px] font-medium active:bg-paper-ink/5"
+                >
+                  Back to all letters
+                </button>
+              </div>
             </div>
           </div>
         </motion.article>
       </div>
 
       {/* Every time a letter opens, the cat drops by, with a different little scene for each letter. */}
-      <CatVisit seed={index} finale={love} label={catLabel} scrollRef={scroller} />
+      <CatVisit seed={index} finale={love} label={catLabel} scrollRef={scroller} onHiding={setHiding} seekRef={seek} />
     </motion.div>
+  );
+}
+
+/**
+ * Hide & seek: a black tail curling up from behind the button, swishing.
+ * Tapping it (a 56 px target) tells the cat it has been found.
+ */
+function HidingTail({ hiding, onFind }: { hiding: boolean; onFind: (spot: DOMRect) => void }) {
+  return (
+    <AnimatePresence>
+      {hiding && (
+        <motion.button
+          key="tail"
+          type="button"
+          aria-label="A tail is sticking out from behind the button. Tap to find the cat"
+          className="absolute -top-11 right-8 z-0 flex size-14 items-end justify-center"
+          initial={{ y: 36, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={{ y: 36, opacity: 0, transition: { duration: 0.2, ease: "easeIn" } }}
+          transition={{ type: "spring", stiffness: 260, damping: 18 }}
+          onClick={(e) => {
+            haptic.tap();
+            // The cat pops up where its tail was, from behind the button.
+            const tail = e.currentTarget.getBoundingClientRect();
+            const button = (e.currentTarget.parentElement ?? e.currentTarget).getBoundingClientRect();
+            onFind(new DOMRect(tail.x, button.y, tail.width, button.height));
+          }}
+        >
+          <svg viewBox="0 0 40 60" className="h-[52px] w-[36px] overflow-visible" aria-hidden>
+            <defs>
+              <linearGradient id="hiding-tail" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stopColor="#3a3842" />
+                <stop offset="1" stopColor="#18171d" />
+              </linearGradient>
+            </defs>
+            <motion.path
+              d="M20 64 C20 44 10 36 12 22 C14 10 26 8 28 16"
+              stroke="url(#hiding-tail)"
+              strokeWidth="10"
+              strokeLinecap="round"
+              fill="none"
+              animate={{ rotate: [-10, 12] }}
+              transition={{ duration: 0.9, repeat: Infinity, repeatType: "mirror", ease: "easeInOut" }}
+              style={{ transformBox: "view-box", originX: "20px", originY: "60px" }}
+            />
+          </svg>
+        </motion.button>
+      )}
+    </AnimatePresence>
   );
 }
 

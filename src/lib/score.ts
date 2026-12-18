@@ -440,6 +440,43 @@ class Score {
     trill.stop(t + 0.32);
   }
 
+  /** A short, soft "mew": the cat landing on its feet. Rises, opens up, falls away. */
+  meow() {
+    if (!this.playing || !this.ctx || this.ctx.state !== "running") return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const voice = ctx.createOscillator();
+    voice.type = "sawtooth";
+    voice.frequency.setValueAtTime(540, t);
+    voice.frequency.exponentialRampToValueAtTime(860, t + 0.12);
+    voice.frequency.exponentialRampToValueAtTime(520, t + 0.44);
+    // A little vibrato keeps it alive.
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 6;
+    const wobble = ctx.createGain();
+    wobble.gain.value = 10;
+    lfo.connect(wobble).connect(voice.frequency);
+    // The mouth: a formant that opens ("me-") and closes ("-ow").
+    const mouth = ctx.createBiquadFilter();
+    mouth.type = "bandpass";
+    mouth.Q.value = 3;
+    mouth.frequency.setValueAtTime(900, t);
+    mouth.frequency.exponentialRampToValueAtTime(1600, t + 0.14);
+    mouth.frequency.exponentialRampToValueAtTime(700, t + 0.46);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(0.22, t + 0.05);
+    env.gain.setValueAtTime(0.22, t + 0.28);
+    env.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+    voice.connect(mouth).connect(env);
+    env.connect(this.master);
+    env.connect(this.reverb);
+    voice.start(t);
+    lfo.start(t);
+    voice.stop(t + 0.52);
+    lfo.stop(t + 0.52);
+  }
+
   /** A knife gliding through sponge, then a little sparkle as the slice comes free. */
   slice() {
     if (!this.playing || !this.ctx) return;

@@ -39,13 +39,17 @@ type Props = {
   kiss?: number;
   /** Big round pupils: hunting, playing, or being picked up. */
   excited?: boolean;
+  /** Bump this number for a quick paw swat (sitting only). */
+  swat?: number;
+  /** Which way to swat: -1 left, 1 right. */
+  swatDir?: number;
 };
 
 const FUR = ["#3a3842", "#18171d"] as const;
 const EYE = "#f2c14e";
 const pivot = (x: number, y: number) => ({ transformBox: "view-box", originX: `${x}px`, originY: `${y}px` }) as const;
 
-export function Cat({ pose = "sit", className, pettable = true, look = 0, lookUp = false, onPet, label = "Kakak's cat", pace = 1, cheer = 0, kiss = 0, excited = false }: Props) {
+export function Cat({ pose = "sit", className, pettable = true, look = 0, lookUp = false, onPet, label = "Kakak's cat", pace = 1, cheer = 0, kiss = 0, excited = false, swat = 0, swatDir = 1 }: Props) {
   const uid = useId().replace(/:/g, "");
   const fur = `fur-${uid}`;
   const sheen = `sheen-${uid}`;
@@ -286,6 +290,19 @@ export function Cat({ pose = "sit", className, pettable = true, look = 0, lookUp
             </>
           ) : (
             <Head cx={80} cy={58} fur={fur} happy={happy} sleeping={false} eyeDx={eyeDx} eyeDy={eyeDy} twitch={twitch} tilt kissing={kissing} excited={excited} blep={blep && !happy} />
+          )}
+          {/* A swat: one paw flicks out from the shoulder, past the body, towards her finger */}
+          {pose === "sit" && swat > 0 && (
+            <motion.g
+              key={swat}
+              initial={{ rotate: 0, opacity: 0 }}
+              animate={{ rotate: [0, -105 * swatDir, -85 * swatDir, 0], opacity: [0, 1, 1, 0] }}
+              transition={{ duration: 0.55, times: [0, 0.3, 0.7, 1], ease: "easeOut" }}
+              style={pivot(80 + 30 * swatDir, 104)}
+            >
+              <rect x={80 + 30 * swatDir - 8} y={104} width={16} height={60} rx={8} fill="#383641" stroke="rgb(255 255 255 / 0.3)" strokeWidth="1.4" />
+              <path d={`M${80 + 30 * swatDir - 4} 160 v-4 M${80 + 30 * swatDir} 161 v-4 M${80 + 30 * swatDir + 4} 160 v-4`} stroke="rgb(255 255 255 / 0.22)" strokeWidth="1.2" strokeLinecap="round" />
+            </motion.g>
           )}
         </g>
       ) : (
