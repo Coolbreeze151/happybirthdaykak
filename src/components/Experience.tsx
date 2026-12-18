@@ -219,11 +219,14 @@ export function Experience() {
     }, 420);
   };
 
+  // Open the last letter underneath the dark "Saved the best for last" screen,
+  // and only fade that screen away once the letter has settled, so the bright
+  // letter grid never flashes through in between.
   const finishPrelude = () => {
     if (!finale) return;
-    setPrelude(false);
     setShared(false);
     show(finale.id);
+    setTimeout(() => setPrelude(false), 550);
   };
 
   const nextFor = (id: string): { label: string; action: () => void } | null => {

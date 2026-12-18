@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { haptic } from "@/lib/haptics";
 import { getScore } from "@/lib/score";
@@ -12,11 +12,25 @@ import { PawSignature } from "./PawSignature";
 export function FinalePrelude({ from, onDone }: { from: string; onDone: () => void }) {
   const lines = ["Saved the best for last.", `This one is from ${from}.`];
   const [step, setStep] = useState(0);
+  // Finish once only: a tap to skip, or the timer, whichever comes first. The
+  // screen stays up a moment longer while the letter settles in behind it.
+  const finished = useRef(false);
+  const [leaving, setLeaving] = useState(false);
+  const finish = () => {
+    if (finished.current) return;
+    finished.current = true;
+    setLeaving(true);
+    onDone();
+  };
+  const finishRef = useRef(finish);
+  useEffect(() => {
+    finishRef.current = finish;
+  });
 
   useEffect(() => {
-    const timers = [setTimeout(() => setStep(1), 2200), setTimeout(onDone, 4600)];
+    const timers = [setTimeout(() => setStep(1), 2200), setTimeout(() => finishRef.current(), 4600)];
     return () => timers.forEach(clearTimeout);
-  }, [onDone]);
+  }, []);
 
   return (
     <motion.div
@@ -25,7 +39,8 @@ export function FinalePrelude({ from, onDone }: { from: string; onDone: () => vo
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.8 }}
-      onClick={onDone}
+      onClick={finish}
+      style={{ pointerEvents: leaving ? "none" : undefined }}
     >
       <AnimatePresence mode="wait">
         <motion.p
@@ -39,7 +54,9 @@ export function FinalePrelude({ from, onDone }: { from: string; onDone: () => vo
           {lines[step]}
         </motion.p>
       </AnimatePresence>
-      <p className="absolute bottom-[calc(var(--safe-bottom)+28px)] text-[12px] text-white/50">tap to skip</p>
+      <motion.p className="absolute bottom-[calc(var(--safe-bottom)+28px)] text-[12px] text-white/50" animate={{ opacity: leaving ? 0 : 1 }}>
+        tap to skip
+      </motion.p>
     </motion.div>
   );
 }
