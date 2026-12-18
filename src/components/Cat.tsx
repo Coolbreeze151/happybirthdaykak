@@ -53,14 +53,14 @@ type Props = {
 // Her cat: a brown-grey tabby with regular black stripes, a ginger nose, a white
 // bib and white paws, green eyes, pink ears, and a red collar with a cat charm.
 // Colours picked from her photo, lifted slightly so they read at small size.
-const FUR = ["#776f64", "#4a453e"] as const;
+const FUR = ["#5f584f", "#3a3631"] as const;
 const EYE = "#a9b16f";
 const IRIS = "#7d8a32";
 const PAW = "#ebe5d2";
 const PAW_EDGE = "rgb(0 0 0 / 0.22)";
-const LEG = "#645b4c";
+const LEG = "#504840";
 // Tails are one flat colour: a patterned stroke can vanish past the edge of the drawing in some browsers.
-const TAIL = "#5d564e";
+const TAIL = "#4a443d";
 const COLLAR = "#cf3f52";
 const STRIPE = "#1a1816";
 const TAN = "#9a7a56";
@@ -309,7 +309,7 @@ export function Cat({ pose = "sit", className, pettable = true, look = 0, lookUp
               transition={{ duration: 0.55, times: [0, 0.3, 0.7, 1], ease: "easeOut" }}
               style={pivot(80 + 30 * swatDir, 104)}
             >
-              <rect x={80 + 30 * swatDir - 8} y={104} width={16} height={60} rx={8} fill="#6e665a" stroke="rgb(255 255 255 / 0.3)" strokeWidth="1.4" />
+              <rect x={80 + 30 * swatDir - 8} y={104} width={16} height={60} rx={8} fill="#585148" stroke="rgb(255 255 255 / 0.3)" strokeWidth="1.4" />
               <path d={`M${80 + 30 * swatDir - 7} 124 h14 M${80 + 30 * swatDir - 7} 138 h14`} stroke={STRIPE} strokeWidth="4.4" strokeLinecap="round" opacity="0.6" />
               <ellipse cx={80 + 30 * swatDir} cy={157} rx={9} ry={7.5} fill={PAW} stroke={PAW_EDGE} strokeWidth="1.2" />
               <path d={`M${80 + 30 * swatDir - 4} 162 v-4 M${80 + 30 * swatDir} 163 v-4 M${80 + 30 * swatDir + 4} 162 v-4`} stroke="rgb(0 0 0 / 0.2)" strokeWidth="1.2" strokeLinecap="round" />
@@ -538,7 +538,7 @@ function Leg({ x, phase, near, pace }: { x: number; phase: 0 | 1; near: boolean;
       transition={{ duration: 0.4 / pace, repeat: Infinity, repeatType: "mirror", ease: "easeInOut" }}
       style={pivot(x, 112)}
     >
-      <rect x={x - 6.5} y={108} width={13} height={42} rx={6.5} fill={near ? LEG : "#463f35"} />
+      <rect x={x - 6.5} y={108} width={13} height={42} rx={6.5} fill={near ? LEG : "#38322a"} />
       <path d={`M${x - 6} 126 h12 M${x - 6} 136 h12`} stroke={STRIPE} strokeWidth="4.4" opacity={near ? 0.8 : 0.5} />
       <ellipse cx={x + 1} cy={146} rx={7.5} ry={5} fill={near ? PAW : "#bdb4a6"} />
     </motion.g>
@@ -688,7 +688,7 @@ function Belly({ fur, sheen, happy, twitch, kissing, excited, eyeDx }: { fur: st
           transition={{ duration: excited ? (p.front ? 0.25 : 0.14) : 1.2 + i * 0.15, repeat: Infinity, repeatType: "mirror", ease: "easeInOut" }}
           style={pivot(p.x, 112)}
         >
-          <rect x={p.x - 7} y={p.front ? 80 : 84} width={14} height={34} rx={7} fill={i % 2 ? LEG : "#564e42"} stroke="rgb(255 255 255 / 0.1)" />
+          <rect x={p.x - 7} y={p.front ? 80 : 84} width={14} height={34} rx={7} fill={i % 2 ? LEG : "#453e34"} stroke="rgb(255 255 255 / 0.1)" />
           <ellipse cx={p.x} cy={p.front ? 84 : 88} rx={7.5} ry={6} fill={PAW} stroke={PAW_EDGE} />
         </motion.g>
       ))}
@@ -918,7 +918,7 @@ function ReachArm({ angle, sx, sy, spread, delay }: { angle: MotionValue<number>
         transition={{ duration: 0.55, delay, repeat: Infinity, ease: "easeInOut" }}
         style={pivot(sx, sy)}
       >
-        <rect x={sx - 8} y={sy - 8} width={16} height={66} rx={8} fill="#6e665a" stroke="rgb(255 255 255 / 0.28)" strokeWidth="1.4" />
+        <rect x={sx - 8} y={sy - 8} width={16} height={66} rx={8} fill="#585148" stroke="rgb(255 255 255 / 0.28)" strokeWidth="1.4" />
         <path d={`M${sx - 7} ${sy + 14} h14 M${sx - 7} ${sy + 28} h14 M${sx - 7} ${sy + 42} h14`} stroke={STRIPE} strokeWidth="4.6" strokeLinecap="round" opacity="0.7" />
         <ellipse cx={sx} cy={sy + 60} rx={10.5} ry={9} fill={PAW} stroke={PAW_EDGE} strokeWidth="1.2" />
         {/* Toe beans and pad, spread wide to grab */}
