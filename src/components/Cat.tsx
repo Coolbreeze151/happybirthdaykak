@@ -627,21 +627,9 @@ function Dangle({ fur, sheen, happy, eyeDx, eyeDy, twitch, kissing, struggle }: 
           transition={loop(0.7, 0.16)}
           style={pivot(80, 194)}
         />
-        {/* Back legs: dangling, or bicycling */}
-        {[54, 106].map((lx, i) => (
-          <motion.rect
-            key={lx}
-            x={lx - 8.5}
-            y={180}
-            width={17}
-            height={32}
-            rx={8.5}
-            fill="#26252c"
-            animate={{ rotate: i ? [-6 - 26 * s, 8 + 24 * s] : [8 + 24 * s, -6 - 26 * s] }}
-            transition={loop(0.8, 0.13)}
-            style={pivot(lx, 184)}
-          />
-        ))}
+        {/* Back legs: dangling, or bicycling (thigh, knee, foot), out of step */}
+        <Limb x={54} y={182} side={-1} len={[14, 16]} w={17} s={s} upper={[[2, 5, 0, 2], [-12, 38, 8, -12]]} lower={[[4, 0, 7, 4], [35, 0, 75, 35]]} dur={[1.6, 0.31]} beans />
+        <Limb x={106} y={182} side={1} len={[14, 16]} w={17} s={s} upper={[[3, 0, 5, 3], [30, -10, 14, 30]]} lower={[[0, 6, 3, 0], [10, 70, 0, 10]]} dur={[1.8, 0.35]} beans />
         {/* The long body, twisting */}
         <motion.g animate={{ scaleX: [1, 1 - 0.08 * s] }} transition={loop(1.2, 0.18)} style={pivot(80, 150)}>
           <path
@@ -654,24 +642,44 @@ function Dangle({ fur, sheen, happy, eyeDx, eyeDy, twitch, kissing, struggle }: 
           {/* The belly fluff, hanging heavy */}
           <path d="M58 184 l4 -6 4 6 4 -6 4 6 4 -6 4 6 4 -6 4 6 4 -6 4 6" stroke="rgb(255 255 255 / 0.09)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
         </motion.g>
-        {/* Front paws: limp, or flailing */}
-        {[50, 110].map((lx, i) => (
-          <motion.rect
-            key={lx}
-            x={lx - 7.5}
-            y={90}
-            width={15}
-            height={40}
-            rx={7.5}
-            fill="#26252c"
-            stroke="rgb(255 255 255 / 0.1)"
-            animate={{ rotate: i ? [3 - 10 * s, -5 - 40 * s] : [-3 + 10 * s, 5 + 40 * s] }}
-            transition={loop(0.9, 0.17)}
-            style={pivot(lx, 92)}
-          />
-        ))}
+        {/* Front legs: hanging, or flailing and swiping (upper arm, elbow, paw), out of step */}
+        <Limb x={50} y={92} side={-1} len={[20, 18]} w={15} s={s} upper={[[3, 6, 1, 3], [18, 80, 40, 18]]} lower={[[0, 4, -2, 0], [-10, -65, 15, -10]]} dur={[1.4, 0.43]} beans />
+        <Limb x={110} y={92} side={1} len={[20, 18]} w={15} s={s} upper={[[2, 0, 5, 2], [60, 15, 85, 60]]} lower={[[2, -2, 4, 2], [-55, 10, -30, -55]]} dur={[1.5, 0.37]} beans />
         <Head cx={80} cy={50} fur={fur} happy={happy} sleeping={false} eyeDx={eyeDx} eyeDy={eyeDy} twitch={twitch} kissing={kissing} excited open={s > 0.5} />
       </motion.g>
     </g>
+  );
+}
+
+type Keys = readonly [number, number, number, number];
+
+/**
+ * A two-part leg for the carried cat: a top segment swinging from the hip or
+ * shoulder, and a lower segment bending at the knee or elbow, ending in a paw.
+ * Angles are given as "outwards" for this side, as [limp, wild] keyframe loops,
+ * blended by how hard the cat is struggling.
+ */
+function Limb({ x, y, side, len, w, s, upper, lower, dur, beans }: { x: number; y: number; side: -1 | 1; len: [number, number]; w: number; s: number; upper: [Keys, Keys]; lower: [Keys, Keys]; dur: [number, number]; beans?: boolean }) {
+  // Outwards is clockwise on the left, anticlockwise on the right.
+  const mix = ([limp, wild]: [Keys, Keys]) => limp.map((v, i) => -side * (v + (wild[i] - v) * s));
+  const loop = { duration: dur[0] + (dur[1] - dur[0]) * s, repeat: Infinity, ease: "easeInOut" as const };
+  const knee = y + len[0];
+  const paw = knee + len[1];
+  return (
+    <motion.g animate={{ rotate: mix(upper) }} transition={loop} style={pivot(x, y)}>
+      <rect x={x - w / 2} y={y - w / 2} width={w} height={len[0] + w} rx={w / 2} fill="#26252c" stroke="rgb(255 255 255 / 0.1)" />
+      <motion.g animate={{ rotate: mix(lower) }} transition={loop} style={pivot(x, knee)}>
+        <rect x={x - w / 2} y={knee - w / 2} width={w} height={len[1] + w / 2} rx={w / 2} fill="#26252c" stroke="rgb(255 255 255 / 0.1)" />
+        <ellipse cx={x} cy={paw} rx={w * 0.62} ry={w * 0.52} fill="#2c2b33" stroke="rgb(255 255 255 / 0.14)" />
+        {/* Toe beans, splayed in protest */}
+        {beans && (
+          <g fill="#ff9fb5" opacity={0.15 + 0.75 * s}>
+            <circle cx={x - w * 0.3} cy={paw + w * 0.12} r={w * 0.12} />
+            <circle cx={x} cy={paw + w * 0.24} r={w * 0.12} />
+            <circle cx={x + w * 0.3} cy={paw + w * 0.12} r={w * 0.12} />
+          </g>
+        )}
+      </motion.g>
+    </motion.g>
   );
 }
