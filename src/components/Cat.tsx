@@ -14,8 +14,8 @@ import { getScore } from "@/lib/score";
  * the head and front paws, for peeking over an edge; "dangle" is the long,
  * surprised cat you get when you pick one up round the chest; "groom" sits and
  * licks a paw; "belly" flops over, paws in the air (excited: bunny kicks, the
- * classic belly-rub trap); "reach" sits up tall, one paw stretched out and
- * batting at her finger. Now and then a sitting cat forgets its tongue
+ * classic belly-rub trap); "reach" rears up, half standing on its back legs,
+ * both front paws stretched up and batting at her finger. Now and then a sitting cat forgets its tongue
  * out (a "blep"). Tap to pet: the
  * eyes close happily, hearts float up, and the phone purrs.
  */
@@ -46,17 +46,15 @@ type Props = {
   swatDir?: number;
   /** While carried ("dangle"): 0 hangs limp, 1 kicks and wriggles, mouth open in protest. */
   struggle?: number;
-  /** "reach": which way the paw points, in degrees from straight up (positive is to the right). */
+  /** "reach": which way the paws point, in degrees from straight up (positive is to the right). */
   reachAngle?: MotionValue<number>;
-  /** "reach": which front paw reaches, -1 left or 1 right. */
-  reachSide?: number;
 };
 
 const FUR = ["#3a3842", "#18171d"] as const;
 const EYE = "#f2c14e";
 const pivot = (x: number, y: number) => ({ transformBox: "view-box", originX: `${x}px`, originY: `${y}px` }) as const;
 
-export function Cat({ pose = "sit", className, pettable = true, look = 0, lookUp = false, onPet, label = "Kakak's cat", pace = 1, cheer = 0, kiss = 0, excited = false, swat = 0, swatDir = 1, struggle = 0, reachAngle, reachSide = 1 }: Props) {
+export function Cat({ pose = "sit", className, pettable = true, look = 0, lookUp = false, onPet, label = "Kakak's cat", pace = 1, cheer = 0, kiss = 0, excited = false, swat = 0, swatDir = 1, struggle = 0, reachAngle }: Props) {
   const uid = useId().replace(/:/g, "");
   const fur = `fur-${uid}`;
   const sheen = `sheen-${uid}`;
@@ -206,9 +204,10 @@ export function Cat({ pose = "sit", className, pettable = true, look = 0, lookUp
         </g>
       ) : pose === "belly" ? (
         <Belly fur={fur} sheen={sheen} happy={happy} twitch={twitch} kissing={kissing} excited={excited} eyeDx={eyeDx} />
-      ) : pose === "sit" || pose === "groom" || pose === "reach" ? (
-        // Reaching, the cat sits up a little taller.
-        <motion.g initial={false} animate={{ scaleY: pose === "reach" ? 1.07 : 1 }} transition={{ type: "spring", stiffness: 300, damping: 20 }} style={pivot(80, 152)}>
+      ) : pose === "reach" ? (
+        <Rear fur={fur} sheen={sheen} happy={happy} eyeDx={eyeDx} eyeDy={eyeDy} twitch={twitch} kissing={kissing} angle={reachAngle} />
+      ) : pose === "sit" || pose === "groom" ? (
+        <g>
           <ellipse cx="80" cy="151" rx="54" ry="6" fill="#000" opacity="0.28" />
           {/* Tail, curling round to the front and swishing lazily */}
           <motion.path
@@ -236,8 +235,8 @@ export function Cat({ pose = "sit", className, pettable = true, look = 0, lookUp
             <path d="M40 128 C44 112 56 106 64 110" stroke="rgb(255 255 255 / 0.08)" strokeWidth="2.5" strokeLinecap="round" fill="none" />
             <path d="M120 128 C116 112 104 106 96 110" stroke="rgb(255 255 255 / 0.08)" strokeWidth="2.5" strokeLinecap="round" fill="none" />
             {/* Front paws */}
-            {!(pose === "reach" && reachSide < 0) && <ellipse cx="66" cy="148" rx="11" ry="6.5" fill="#26252c" stroke="rgb(255 255 255 / 0.12)" strokeWidth="1.2" />}
-            {(pose === "sit" || (pose === "reach" && reachSide < 0)) && <ellipse cx="94" cy="148" rx="11" ry="6.5" fill="#26252c" stroke="rgb(255 255 255 / 0.12)" strokeWidth="1.2" />}
+            <ellipse cx="66" cy="148" rx="11" ry="6.5" fill="#26252c" stroke="rgb(255 255 255 / 0.12)" strokeWidth="1.2" />
+            {pose === "sit" && <ellipse cx="94" cy="148" rx="11" ry="6.5" fill="#26252c" stroke="rgb(255 255 255 / 0.12)" strokeWidth="1.2" />}
           </motion.g>
           {pose === "groom" ? (
             <>
@@ -271,8 +270,7 @@ export function Cat({ pose = "sit", className, pettable = true, look = 0, lookUp
               <path d={`M${80 + 30 * swatDir - 4} 160 v-4 M${80 + 30 * swatDir} 161 v-4 M${80 + 30 * swatDir + 4} 160 v-4`} stroke="rgb(255 255 255 / 0.22)" strokeWidth="1.2" strokeLinecap="round" />
             </motion.g>
           )}
-          {pose === "reach" && reachAngle && <ReachArm angle={reachAngle} side={reachSide < 0 ? -1 : 1} />}
-        </motion.g>
+        </g>
       ) : (
         <g>
           <ellipse cx="80" cy="152" rx="62" ry="6" fill="#000" opacity="0.28" />
@@ -742,29 +740,75 @@ function Limb({ x, y, side, len, w, level, upper, lower, dur, offset }: { x: num
 }
 
 /**
+ * Rearing up: half standing on its back legs, round belly forward, head up,
+ * both front paws stretched towards her finger and batting at it in turn.
+ */
+function Rear({ fur, sheen, happy, eyeDx, eyeDy, twitch, kissing, angle }: { fur: string; sheen: string; happy: boolean; eyeDx: number; eyeDy: number; twitch: number; kissing: boolean; angle?: MotionValue<number> }) {
+  const still = useMotionValue(0);
+  const aim = angle ?? still;
+  return (
+    <g>
+      <ellipse cx="80" cy="152" rx="46" ry="5.5" fill="#000" opacity="0.26" />
+      {/* Tail along the floor, tip twitching with excitement */}
+      <motion.path
+        d="M112 146 C134 150 150 144 152 130 C153 122 146 120 144 126"
+        stroke={`url(#${fur})`}
+        strokeWidth="12"
+        strokeLinecap="round"
+        fill="none"
+        animate={{ rotate: [-5, 6, -5] }}
+        transition={{ duration: 0.9, repeat: Infinity, ease: "easeInOut" }}
+        style={pivot(112, 146)}
+      />
+      {/* Back legs, crouched to spring: haunches and feet */}
+      {[50, 110].map((hx) => (
+        <g key={hx}>
+          <ellipse cx={hx} cy={134} rx={21} ry={17} fill={`url(#${fur})`} stroke="rgb(255 255 255 / 0.1)" strokeWidth="1.2" />
+          <ellipse cx={hx + (hx < 80 ? -4 : 4)} cy={149} rx={13} ry={6} fill="#26252c" stroke="rgb(255 255 255 / 0.12)" strokeWidth="1.2" />
+        </g>
+      ))}
+      {/* Body upright, swaying a little as it balances */}
+      <motion.g animate={{ rotate: [-2, 2, -2] }} transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }} style={pivot(80, 150)}>
+        <path
+          d="M80 46 C46 46 30 80 32 110 C34 138 52 152 80 152 C108 152 126 138 128 110 C130 80 114 46 80 46Z"
+          fill={`url(#${fur})`}
+          stroke="rgb(255 255 255 / 0.12)"
+          strokeWidth="1.5"
+        />
+        <ellipse cx="80" cy="112" rx="28" ry="30" fill={`url(#${sheen})`} />
+        <path d="M68 70 l4 9 4 -7 4 9 4 -9 4 7 4 -9" stroke="rgb(255 255 255 / 0.1)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        {/* Both front paws up, a little apart, batting out of step. Drawn behind
+            the head, so reaching straight up never hides the face. */}
+        <ReachArm angle={aim} sx={48} sy={84} spread={-14} delay={0} />
+        <ReachArm angle={aim} sx={112} sy={84} spread={14} delay={0.27} />
+        <Head cx={80} cy={40} fur={fur} happy={happy} sleeping={false} eyeDx={eyeDx} eyeDy={eyeDy} twitch={twitch} kissing={kissing} excited />
+      </motion.g>
+    </g>
+  );
+}
+
+/**
  * One front leg stretched out from the shoulder towards her finger, toe beans
  * showing, batting at it: a quick reach-and-grab, over and over.
  */
-function ReachArm({ angle, side }: { angle: MotionValue<number>; side: -1 | 1 }) {
+function ReachArm({ angle, sx, sy, spread, delay }: { angle: MotionValue<number>; sx: number; sy: number; spread: number; delay: number }) {
   // The leg is drawn hanging down; 180 degrees turns it straight up.
-  const rotate = useTransform(angle, (a) => 180 + a);
-  const sx = 80 + 20 * side;
-  const sy = 100;
+  const rotate = useTransform(angle, (a) => 180 + a + spread);
   return (
     <motion.g style={{ ...pivot(sx, sy), rotate }}>
       <motion.g
         animate={{ rotate: [0, -10, 7, 0], scaleY: [1, 1.2, 0.94, 1] }}
-        transition={{ duration: 0.55, repeat: Infinity, ease: "easeInOut" }}
+        transition={{ duration: 0.55, delay, repeat: Infinity, ease: "easeInOut" }}
         style={pivot(sx, sy)}
       >
-        <rect x={sx - 8} y={sy - 8} width={16} height={56} rx={8} fill="#383641" stroke="rgb(255 255 255 / 0.28)" strokeWidth="1.4" />
-        <ellipse cx={sx} cy={sy + 50} rx={10.5} ry={9} fill="#383641" stroke="rgb(255 255 255 / 0.28)" strokeWidth="1.4" />
+        <rect x={sx - 8} y={sy - 8} width={16} height={66} rx={8} fill="#383641" stroke="rgb(255 255 255 / 0.28)" strokeWidth="1.4" />
+        <ellipse cx={sx} cy={sy + 60} rx={10.5} ry={9} fill="#383641" stroke="rgb(255 255 255 / 0.28)" strokeWidth="1.4" />
         {/* Toe beans and pad, spread wide to grab */}
         <g fill="#ff9fb5">
-          <ellipse cx={sx} cy={sy + 49} rx={4} ry={3.2} />
-          <circle cx={sx - 5.5} cy={sy + 54.5} r={1.9} />
-          <circle cx={sx} cy={sy + 56.5} r={1.9} />
-          <circle cx={sx + 5.5} cy={sy + 54.5} r={1.9} />
+          <ellipse cx={sx} cy={sy + 59} rx={4} ry={3.2} />
+          <circle cx={sx - 5.5} cy={sy + 64.5} r={1.9} />
+          <circle cx={sx} cy={sy + 66.5} r={1.9} />
+          <circle cx={sx + 5.5} cy={sy + 64.5} r={1.9} />
         </g>
       </motion.g>
     </motion.g>

@@ -50,7 +50,8 @@ const HOLD_AT = 0.8;
  *   - its eyes follow wherever she touches; touch close to a sitting cat and
  *     it swats at her finger
  *   - press and hold the paper: a glowing dot appears under her finger, and the
- *     cat comes over, sits up and reaches out a paw to catch it, batting away;
+ *     cat comes over, rears up on its back legs and reaches both paws up to
+ *     catch it, batting away;
  *     lift the finger and it looks around, puzzled
  * And if she reads quietly for a while, it sneaks back to curl up beside her,
  * startling awake when she scrolls or touches the screen.
@@ -138,7 +139,6 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
   const [laserOn, setLaserOn] = useState(false);
   const [swat, setSwat] = useState({ n: 0, dir: 1 });
   const [struggle, setStruggle] = useState(0);
-  const [reachSide, setReachSide] = useState(1);
   const reachAngle = useMotionValue(0);
 
   const holdUntil = useRef(0);
@@ -718,8 +718,8 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
     // --- The laser dot ----------------------------------------------------------
     let laser: { x: number; y: number } | null = null;
     /**
-     * Her finger on the paper: the cat comes over, sits up beside it and
-     * reaches out a paw to catch it, batting away. It walks only when the
+     * Her finger on the paper: the cat comes over, rears up under it and
+     * reaches both paws up to catch it, batting away. It walks only when the
      * finger moves well away (and settles again once it is close), so it never
      * flickers between walking and sitting; small moves it follows with its
      * paw and a gentle shuffle.
@@ -737,7 +737,6 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
       squash.set(1);
       if (y.get() !== ground) await go(y, ground, { duration: 0.25, ease: "easeIn" });
       let mode: "walk" | "reach" | null = null;
-      let side: -1 | 1 = 1;
       let caught = 0;
       let last = performance.now();
       while (laser) {
@@ -747,11 +746,8 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
         last = now;
         if (!laser) break;
         const centre = x.get() + S / 2;
-        // Which side of the cat the finger is on (with a little slack, so it doesn't flip-flop).
-        if (laser.x > centre + S * 0.12) side = 1;
-        else if (laser.x < centre - S * 0.12) side = -1;
-        // Stand just to one side of the finger, so the paw reaches up and across to it.
-        const target = clamp(laser.x - side * S * 0.22 - S / 2, -S * 0.3, W - S * 0.7);
+        // Stand right under the finger, so both paws reach up to it.
+        const target = clamp(laser.x - S / 2, -S * 0.3, W - S * 0.7);
         const d = target - x.get();
         if (mode !== "walk" && Math.abs(d) > S * 0.6) {
           mode = "walk";
@@ -764,7 +760,7 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
           puff(x.get() + S / 2);
           setFlip("none");
           setPose("reach");
-          reachAngle.set(side * 20);
+          reachAngle.set(0);
         }
         if (mode === "walk") {
           // Trot over, easing off as it arrives.
@@ -774,11 +770,11 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
           x.set(x.get() + Math.sign(d) * Math.min(Math.abs(d), speed * dt));
           continue;
         }
-        // Reaching: shuffle along a little, and aim the paw at the finger.
+        // Reaching: shuffle along a little, and aim both paws at the finger
+        // (from between the shoulders).
         x.set(x.get() + d * Math.min(1, dt * 2.5));
-        setReachSide(side);
-        const sx = x.get() + ((80 + 20 * side) / 160) * S;
-        const sy = y.get() + (100 / 160) * S;
+        const sx = x.get() + S / 2;
+        const sy = y.get() + (84 / 160) * S;
         const aim = clamp((Math.atan2(laser.x - sx, sy - laser.y) * 180) / Math.PI, -150, 150);
         reachAngle.set(reachAngle.get() + (aim - reachAngle.get()) * Math.min(1, dt * 10));
         setLook(clamp((laser.x - centre) / 60, -1, 1));
@@ -1127,7 +1123,6 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
               swatDir={swat.dir}
               struggle={struggle}
               reachAngle={reachAngle}
-              reachSide={reachSide}
               className="h-full w-full drop-shadow-[0_6px_10px_rgba(43,42,51,0.25)]"
               label={label}
               onPet={() => {
