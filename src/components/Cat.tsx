@@ -65,6 +65,7 @@ const LEG = "#26231f";
 const TAIL = "#23201c";
 const COLLAR = "#cf3f52";
 const STRIPE = "#7d7468";
+const FOREHEAD = "#141210";
 const TAN = "#9a7a56";
 const MUZZLE = "#bfa784";
 
@@ -463,8 +464,9 @@ function Head({ cx, cy, fur, happy, sleeping, eyeDx, eyeDy, twitch, tilt, kissin
       <ellipse cx="80" cy="58" rx="35" ry="28" fill={`url(#${fur})`} stroke="rgb(255 255 255 / 0.12)" strokeWidth="1.2" />
       <path d="M62 46 q-4 6 -2 13 M98 46 q4 6 2 13 M66 76 q-6 -2 -9 -7 M94 76 q6 -2 9 -7" stroke={STRIPE} strokeWidth="2.2" strokeLinecap="round" fill="none" opacity="0.75" />
       {/* Tabby face: the "M" on a paler forehead, a ginger nose bridge, cheek stripes */}
-      <ellipse cx="80" cy="41" rx="17" ry="9" fill="#9a8a74" opacity="0.5" />
-      <path d="M70 34 L73 46 M76 32 L77.5 46 M84 32 L82.5 46 M90 34 L87 46" stroke={STRIPE} strokeWidth="2.2" strokeLinecap="round" />
+      {/* Grey-brown forehead with black stripes, as in her photo */}
+      <ellipse cx="80" cy="40" rx="18" ry="10" fill={STRIPE} opacity="0.9" />
+      <path d="M70 34 L73 46 M76 32 L77.5 46 M84 32 L82.5 46 M90 34 L87 46" stroke={FOREHEAD} strokeWidth="2.4" strokeLinecap="round" />
       <path d="M76 47 Q80 45 84 47 L83.6 64 L76.4 64Z" fill={TAN} />
       <path d="M55 60 q-5 1.5 -9 0 M56 65 q-5 2.5 -10 2 M105 60 q5 1.5 9 0 M104 65 q5 2.5 10 2" stroke={STRIPE} strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.8" />
       <ellipse cx="74" cy="68.5" rx="7.5" ry="5.5" fill={MUZZLE} />
@@ -592,8 +594,8 @@ function Walker({ fur, sheen, happy, pace, excited }: { fur: string; sheen: stri
           <path d="M117 94.6 Q135 112 153 94.6" stroke="rgb(255 255 255 / 0.3)" strokeWidth="0.8" strokeLinecap="round" fill="none" />
           <Charm x={135} y={103} />
           <ellipse cx="135" cy="78" rx="28" ry="23" fill={`url(#${fur})`} stroke="rgb(255 255 255 / 0.12)" strokeWidth="1.2" />
-          <ellipse cx="135" cy="64" rx="13" ry="7" fill="#9a8a74" opacity="0.5" />
-          <path d="M127 59 L129 68 M132.5 57 L133.5 68 M138.5 57 L137.5 68 M144 59 L142 68" stroke={STRIPE} strokeWidth="1.9" strokeLinecap="round" />
+          <ellipse cx="135" cy="63" rx="14" ry="8" fill={STRIPE} opacity="0.9" />
+          <path d="M127 59 L129 68 M132.5 57 L133.5 68 M138.5 57 L137.5 68 M144 59 L142 68" stroke={FOREHEAD} strokeWidth="2.1" strokeLinecap="round" />
           <path d="M132 69 Q135.5 67.5 139 69 L138.6 84 L132.4 84Z" fill={TAN} />
           <ellipse cx="131" cy="87.5" rx="6" ry="4.5" fill={MUZZLE} />
           <ellipse cx="140" cy="87.5" rx="6" ry="4.5" fill={MUZZLE} />
