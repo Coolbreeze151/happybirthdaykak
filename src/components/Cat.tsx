@@ -53,16 +53,18 @@ type Props = {
 // Her cat: a brown-grey tabby with regular black stripes, a ginger nose, a white
 // bib and white paws, green eyes, pink ears, and a red collar with a cat charm.
 // Colours picked from her photo, lifted slightly so they read at small size.
-const FUR = ["#776f64", "#4a453e"] as const;
+// Her coat is mostly black (72-86% dark on body and chest), so the base is
+// near-black and the stripes are the grey-brown fur between.
+const FUR = ["#2e2a25", "#151311"] as const;
 const EYE = "#a9b16f";
 const IRIS = "#7d8a32";
 const PAW = "#ebe5d2";
 const PAW_EDGE = "rgb(0 0 0 / 0.22)";
-const LEG = "#645b4c";
+const LEG = "#26231f";
 // Tails are one flat colour: a patterned stroke can vanish past the edge of the drawing in some browsers.
-const TAIL = "#5d564e";
+const TAIL = "#23201c";
 const COLLAR = "#cf3f52";
-const STRIPE = "#1a1816";
+const STRIPE = "#7d7468";
 const TAN = "#9a7a56";
 const MUZZLE = "#bfa784";
 
@@ -246,7 +248,7 @@ export function Cat({ pose = "sit", className, pettable = true, look = 0, lookUp
             d="M118 144 C146 146 156 126 148 108 C143 98 132 98 135 108"
             stroke={STRIPE}
             strokeWidth="12"
-            strokeDasharray="6 6"
+            strokeDasharray="3.5 8.5"
             fill="none"
             animate={{ rotate: [-5, 7, -5] }}
             transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
@@ -283,7 +285,7 @@ export function Cat({ pose = "sit", className, pettable = true, look = 0, lookUp
               {/* The raised paw, licked in little strokes */}
               <motion.g animate={{ rotate: [-10, 4, -10], y: [0, -3, 0] }} transition={{ duration: 0.7, repeat: Infinity, ease: "easeInOut" }} style={pivot(94, 118)}>
                 <rect x={85} y={64} width={16} height={58} rx={8} fill={LEG} stroke="rgb(255 255 255 / 0.12)" strokeWidth="1.2" />
-                <path d="M86 92 h14 M86 104 h14" stroke={STRIPE} strokeWidth="4.6" opacity="0.8" strokeLinecap="round" />
+                <path d="M86 92 h14 M86 104 h14" stroke={STRIPE} strokeWidth="3.2" opacity="0.8" strokeLinecap="round" />
                 <ellipse cx={93} cy={71} rx={8.5} ry={7.5} fill={PAW} stroke={PAW_EDGE} strokeWidth="1.2" />
                 <path d="M89 66 v3 M93 65 v3 M97 66 v3" stroke="rgb(0 0 0 / 0.18)" strokeWidth="1.2" strokeLinecap="round" />
               </motion.g>
@@ -304,8 +306,8 @@ export function Cat({ pose = "sit", className, pettable = true, look = 0, lookUp
               transition={{ duration: 0.55, times: [0, 0.3, 0.7, 1], ease: "easeOut" }}
               style={pivot(80 + 30 * swatDir, 104)}
             >
-              <rect x={80 + 30 * swatDir - 8} y={104} width={16} height={60} rx={8} fill="#6e665a" stroke="rgb(255 255 255 / 0.3)" strokeWidth="1.4" />
-              <path d={`M${80 + 30 * swatDir - 7} 124 h14 M${80 + 30 * swatDir - 7} 138 h14`} stroke={STRIPE} strokeWidth="4.4" strokeLinecap="round" opacity="0.6" />
+              <rect x={80 + 30 * swatDir - 8} y={104} width={16} height={60} rx={8} fill="#2e2a26" stroke="rgb(255 255 255 / 0.3)" strokeWidth="1.4" />
+              <path d={`M${80 + 30 * swatDir - 7} 124 h14 M${80 + 30 * swatDir - 7} 138 h14`} stroke={STRIPE} strokeWidth="3" strokeLinecap="round" opacity="0.6" />
               <ellipse cx={80 + 30 * swatDir} cy={157} rx={9} ry={7.5} fill={PAW} stroke={PAW_EDGE} strokeWidth="1.2" />
               <path d={`M${80 + 30 * swatDir - 4} 162 v-4 M${80 + 30 * swatDir} 163 v-4 M${80 + 30 * swatDir + 4} 162 v-4`} stroke="rgb(0 0 0 / 0.2)" strokeWidth="1.2" strokeLinecap="round" />
             </motion.g>
@@ -326,7 +328,7 @@ export function Cat({ pose = "sit", className, pettable = true, look = 0, lookUp
             <ellipse cx="96" cy="114" rx="34" ry="18" fill={`url(#${sheen})`} />
             {/* Tail wrapped along the front */}
             <path d="M138 140 C128 154 70 156 50 146" stroke={LEG} strokeWidth="11" strokeLinecap="round" fill="none" />
-            <path d="M138 140 C128 154 70 156 50 146" stroke={STRIPE} strokeWidth="10" strokeDasharray="6 6" fill="none" />
+            <path d="M138 140 C128 154 70 156 50 146" stroke={STRIPE} strokeWidth="10" strokeDasharray="3.5 8.5" fill="none" />
           </motion.g>
           <Head cx={60} cy={100} fur={fur} happy={happy} sleeping={sleeping} eyeDx={0} eyeDy={0} twitch={twitch} />
           <AnimatePresence>
@@ -530,8 +532,8 @@ function Leg({ x, phase, near, pace }: { x: number; phase: 0 | 1; near: boolean;
       transition={{ duration: 0.4 / pace, repeat: Infinity, repeatType: "mirror", ease: "easeInOut" }}
       style={pivot(x, 112)}
     >
-      <rect x={x - 6.5} y={108} width={13} height={42} rx={6.5} fill={near ? LEG : "#463f35"} />
-      <path d={`M${x - 6} 126 h12 M${x - 6} 136 h12`} stroke={STRIPE} strokeWidth="4.4" opacity={near ? 0.8 : 0.5} />
+      <rect x={x - 6.5} y={108} width={13} height={42} rx={6.5} fill={near ? LEG : "#100e0c"} />
+      <path d={`M${x - 6} 126 h12 M${x - 6} 136 h12`} stroke={STRIPE} strokeWidth="3" opacity={near ? 0.8 : 0.5} />
       <ellipse cx={x + 1} cy={146} rx={7.5} ry={5} fill={near ? PAW : "#bdb4a6"} />
     </motion.g>
   );
@@ -559,7 +561,7 @@ function Walker({ fur, sheen, happy, pace, excited }: { fur: string; sheen: stri
           d="M44 100 C24 94 16 70 24 52 C28 44 37 45 33 54"
           stroke={STRIPE}
           strokeWidth="11"
-          strokeDasharray="6 6"
+          strokeDasharray="3.5 8.5"
           fill="none"
           animate={{ rotate: [-7, 9] }}
           transition={{ duration: 0.8, repeat: Infinity, repeatType: "mirror", ease: "easeInOut" }}
@@ -659,7 +661,7 @@ function Belly({ fur, sheen, happy, twitch, kissing, excited, eyeDx }: { fur: st
         d="M146 128 C162 132 168 146 154 150"
         stroke={STRIPE}
         strokeWidth="10"
-        strokeDasharray="6 6"
+        strokeDasharray="3.5 8.5"
         fill="none"
         animate={{ rotate: excited ? [-14, 14] : [-6, 6] }}
         transition={{ duration: excited ? 0.3 : 1.4, repeat: Infinity, repeatType: "mirror", ease: "easeInOut" }}
@@ -679,7 +681,7 @@ function Belly({ fur, sheen, happy, twitch, kissing, excited, eyeDx }: { fur: st
           transition={{ duration: excited ? (p.front ? 0.25 : 0.14) : 1.2 + i * 0.15, repeat: Infinity, repeatType: "mirror", ease: "easeInOut" }}
           style={pivot(p.x, 112)}
         >
-          <rect x={p.x - 7} y={p.front ? 80 : 84} width={14} height={34} rx={7} fill={i % 2 ? LEG : "#564e42"} stroke="rgb(255 255 255 / 0.1)" />
+          <rect x={p.x - 7} y={p.front ? 80 : 84} width={14} height={34} rx={7} fill={i % 2 ? LEG : "#1c1a17"} stroke="rgb(255 255 255 / 0.1)" />
           <ellipse cx={p.x} cy={p.front ? 84 : 88} rx={7.5} ry={6} fill={PAW} stroke={PAW_EDGE} />
         </motion.g>
       ))}
@@ -746,7 +748,7 @@ function Dangle({ fur, sheen, happy, eyeDx, eyeDy, twitch, kissing, struggle }: 
           d="M80 194 C76 212 88 226 80 244"
           stroke={STRIPE}
           strokeWidth="11"
-          strokeDasharray="6 6"
+          strokeDasharray="3.5 8.5"
           fill="none"
           style={{ ...pivot(80, 194), rotate: lash }}
         />
@@ -821,7 +823,7 @@ function Limb({ x, y, side, len, w, level, upper, lower, dur, offset }: { x: num
       <rect x={x - w / 2} y={y - w / 2} width={w} height={len[0] + w} rx={w / 2} fill={LEG} stroke="rgb(255 255 255 / 0.1)" />
       <motion.g style={{ ...pivot(x, knee), rotate: bend }}>
         <rect x={x - w / 2} y={knee - w / 2} width={w} height={len[1] + w / 2} rx={w / 2} fill={LEG} stroke="rgb(255 255 255 / 0.1)" />
-        <path d={`M${x - w / 2 + 1} ${knee + len[1] * 0.45} h${w - 2}`} stroke={STRIPE} strokeWidth="4.4" opacity="0.8" />
+        <path d={`M${x - w / 2 + 1} ${knee + len[1] * 0.45} h${w - 2}`} stroke={STRIPE} strokeWidth="3" opacity="0.8" />
         <ellipse cx={x} cy={paw} rx={w * 0.62} ry={w * 0.52} fill={PAW} stroke={PAW_EDGE} />
         {/* Toe beans, splayed in protest */}
         <motion.g fill="#ff9fb5" style={{ opacity: beans }}>
@@ -860,7 +862,7 @@ function Rear({ fur, sheen, happy, eyeDx, eyeDy, twitch, kissing, angle }: { fur
         d="M112 146 C134 150 150 144 152 130 C153 122 146 120 144 126"
         stroke={STRIPE}
         strokeWidth="11"
-        strokeDasharray="6 6"
+        strokeDasharray="3.5 8.5"
         fill="none"
         animate={{ rotate: [-5, 6, -5] }}
         transition={{ duration: 0.9, repeat: Infinity, ease: "easeInOut" }}
@@ -909,8 +911,8 @@ function ReachArm({ angle, sx, sy, spread, delay }: { angle: MotionValue<number>
         transition={{ duration: 0.55, delay, repeat: Infinity, ease: "easeInOut" }}
         style={pivot(sx, sy)}
       >
-        <rect x={sx - 8} y={sy - 8} width={16} height={66} rx={8} fill="#6e665a" stroke="rgb(255 255 255 / 0.28)" strokeWidth="1.4" />
-        <path d={`M${sx - 7} ${sy + 14} h14 M${sx - 7} ${sy + 28} h14 M${sx - 7} ${sy + 42} h14`} stroke={STRIPE} strokeWidth="4.6" strokeLinecap="round" opacity="0.7" />
+        <rect x={sx - 8} y={sy - 8} width={16} height={66} rx={8} fill="#2e2a26" stroke="rgb(255 255 255 / 0.28)" strokeWidth="1.4" />
+        <path d={`M${sx - 7} ${sy + 14} h14 M${sx - 7} ${sy + 28} h14 M${sx - 7} ${sy + 42} h14`} stroke={STRIPE} strokeWidth="3.2" strokeLinecap="round" opacity="0.7" />
         <ellipse cx={sx} cy={sy + 60} rx={10.5} ry={9} fill={PAW} stroke={PAW_EDGE} strokeWidth="1.2" />
         {/* Toe beans and pad, spread wide to grab */}
         <g fill="#ff9fb5">
@@ -940,13 +942,13 @@ function Stripes({ clip, kind, box }: { clip: string; kind: "front" | "side"; bo
       for (const e of [x0 - 4, x1 + 4]) {
         const tip = e < x0 ? x0 + reach : x1 - reach;
         const mid = (e + tip) / 2;
-        d += `M${e} ${y - 6} Q${mid} ${y - 3.2} ${tip} ${y + 5} Q${mid} ${y + 4.6} ${e} ${y + 6}Z`;
+        d += `M${e} ${y - 3.6} Q${mid} ${y - 1.8} ${tip} ${y + 5} Q${mid} ${y + 3.2} ${e} ${y + 3.6}Z`;
       }
     }
   } else {
     for (let x = x0; x <= x1; x += 11.5) {
       const mid = y0 + (y1 - y0) / 2;
-      d += `M${x - 6.2} ${y0 - 4} Q${x - 1.8} ${mid} ${x + 2.4} ${y1} Q${x + 5} ${mid} ${x + 6.2} ${y0 - 4}Z`;
+      d += `M${x - 3.8} ${y0 - 4} Q${x - 0.6} ${mid} ${x + 2.4} ${y1} Q${x + 3.4} ${mid} ${x + 3.8} ${y0 - 4}Z`;
     }
   }
   return (
@@ -954,7 +956,7 @@ function Stripes({ clip, kind, box }: { clip: string; kind: "front" | "side"; bo
       <clipPath id={id}>
         <path d={clip} />
       </clipPath>
-      <path d={d} fill={STRIPE} opacity="0.88" clipPath={`url(#${id})`} />
+      <path d={d} fill={STRIPE} opacity="0.9" clipPath={`url(#${id})`} />
     </g>
   );
 }
