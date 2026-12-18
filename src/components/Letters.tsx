@@ -603,8 +603,8 @@ function HidingCat({ hiding, onFind }: { hiding: boolean; onFind: (spot: DOMRect
           <svg viewBox="0 0 40 60" className="h-[52px] w-[36px] overflow-visible" aria-hidden>
             <defs>
               <linearGradient id="hiding-tail" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stopColor="#3a3842" />
-                <stop offset="1" stopColor="#18171d" />
+                <stop offset="0" stopColor="#2c2926" />
+                <stop offset="1" stopColor="#0f0e0d" />
               </linearGradient>
             </defs>
             <motion.path
@@ -612,6 +612,18 @@ function HidingCat({ hiding, onFind }: { hiding: boolean; onFind: (spot: DOMRect
               stroke="url(#hiding-tail)"
               strokeWidth="10"
               strokeLinecap="round"
+              fill="none"
+              animate={{ rotate: [-10, 12] }}
+              transition={{ duration: 0.9, repeat: Infinity, repeatType: "mirror", ease: "easeInOut" }}
+              style={{ transformBox: "view-box", originX: "20px", originY: "60px" }}
+            />
+            {/* Tabby rings on the tail */}
+            <motion.path
+              d="M20 64 C20 44 10 36 12 22 C14 10 26 8 28 16"
+              stroke="#a49e95"
+              strokeOpacity="0.45"
+              strokeWidth="10"
+              strokeDasharray="3 7"
               fill="none"
               animate={{ rotate: [-10, 12] }}
               transition={{ duration: 0.9, repeat: Infinity, repeatType: "mirror", ease: "easeInOut" }}

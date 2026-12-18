@@ -102,8 +102,8 @@ export function PawSignature({ trigger, delay = 0, size = 40, className }: { tri
               <svg viewBox="0 0 68 400" preserveAspectRatio="xMidYMin slice" className="h-full w-full overflow-visible">
                 <defs>
                   <linearGradient id="paw-arm" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0" stopColor="#3a3842" />
-                    <stop offset="1" stopColor="#141317" />
+                    <stop offset="0" stopColor="#2c2926" />
+                    <stop offset="1" stopColor="#0f0e0d" />
                   </linearGradient>
                 </defs>
                 {/* Arm */}
