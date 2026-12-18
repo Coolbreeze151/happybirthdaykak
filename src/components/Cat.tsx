@@ -642,7 +642,7 @@ function Dangle({ fur, sheen, happy, eyeDx, eyeDy, twitch, kissing, struggle }: 
   const twist = useLoop(level, [1, 1, 1], [1, 0.92, 1], [2.4, 0.36], 0.6);
   return (
     <g>
-      <motion.g style={{ ...pivot(80, 99), rotate: sway }}>
+      <motion.g style={{ ...pivot(80, 128), rotate: sway }}>
         {/* Tail: swinging, or lashing */}
         <motion.path
           d="M80 194 C76 212 88 226 80 244"

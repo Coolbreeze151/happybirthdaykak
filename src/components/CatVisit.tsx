@@ -15,9 +15,10 @@ const IDLE_MS = 18000; // reading quietly this long brings the cat back for comp
 const LASER_HOLD_MS = 380; // press and hold the paper this long to switch the laser dot on
 const LASER_SLOP = 10; // px a finger may wander during that hold (more is a scroll)
 const SWAT_REACH = S * 1.7; // touches this close to a sitting cat get swatted at
-// Carried, the cat is held round the chest, so her finger never hides its face:
-// this far down the cat's box, which is also the point it swings from.
-const HOLD_AT = 0.62;
+// Carried, the cat is held round the middle, well below its chin, so even a
+// whole fingertip (about 45 px) never hides its face. A fraction of the cat's
+// box from the top, and also the point it swings from.
+const HOLD_AT = 0.8;
 
 /**
  * Each time a letter opens, the cat drops by with a little scene:
