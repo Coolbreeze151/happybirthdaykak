@@ -68,15 +68,15 @@ const MUZZLE = "#ead2ae";
  * so they turn with each part. Each streak breaks off before it reaches the
  * next, like the marbled patches on her coat, never a stripe from side to side.
  */
-const BANDS = Array.from({ length: 21 }, (_, i) => {
-  const y = -64 + i * 16;
+const BANDS = Array.from({ length: 30 }, (_, i) => {
+  const y = -64 + i * 11.5;
   const a = 4 + (i % 4) * 1.5;
   const l = 12 + (i % 3) * 4;
   let d = `M-100 ${y}`;
   for (let k = 0; k < 400 / (2 * l); k++) d += ` q${l / 2} ${-a} ${l} 0 t${l} 0`;
-  const on = 10 + ((i * 7) % 4) * 4;
-  const dash = `${on} ${30 + ((i * 5) % 3) * 12} ${on * 0.6} ${44 + ((i * 3) % 4) * 8}`;
-  return { d, w: 2 + (i % 3) * 0.9, o: 0.19 + (i % 3) * 0.05, dash, off: (i * 37) % 90 };
+  const on = 18 + ((i * 7) % 4) * 6;
+  const dash = `${on} ${16 + ((i * 5) % 3) * 8} ${on * 0.7} ${22 + ((i * 3) % 4) * 6}`;
+  return { d, w: 2.4 + (i % 3) * 1.1, o: 0.26 + (i % 3) * 0.06, dash, off: (i * 37) % 90 };
 });
 const pivot = (x: number, y: number) => ({ transformBox: "view-box", originX: `${x}px`, originY: `${y}px` }) as const;
 
@@ -219,7 +219,9 @@ export function Cat({ pose = "sit", className, pettable = true, look = 0, lookUp
       </defs>
 
       {/* Poses crossfade rather than pop. */}
-      <AnimatePresence initial={false}>
+      {/* Not initial={false}: that would freeze every looping animation of the
+          first pose at its end frame, so a cat walking in would glide on stiff legs. */}
+      <AnimatePresence>
       <motion.g key={pose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
       {pose === "walk" ? (
         <Walker fur={fur} sheen={sheen} happy={happy} pace={pace} excited={excited} />
