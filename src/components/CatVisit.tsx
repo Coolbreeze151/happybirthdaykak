@@ -22,6 +22,8 @@ const IDLE_MS = 18000; // reading quietly this long brings the cat back for comp
  *   nap      curls up for a snooze, stretches, carries on
  *   pounce   spots a butterfly, "!", wiggles, and leaps after it
  *   zoomies  a mad dash back and forth, skidding at each end
+ *   groom    sits for a wash: licks a paw, eyes shut, very busy
+ *   belly    flops over, paws up; rub the belly and spring the trap
  *   love     (the last letter) sits with her as hearts float up
  *
  * Re-opening a letter brings a different scene, so re-reading never repeats.
@@ -35,8 +37,8 @@ const IDLE_MS = 18000; // reading quietly this long brings the cat back for comp
  * And if she reads quietly for a while, it sneaks back to curl up beside her,
  * startling awake when she scrolls or touches the screen.
  */
-type Mode = "stroll" | "peek" | "yarn" | "hang" | "nap" | "pounce" | "zoomies" | "love";
-const POOL: Mode[] = ["stroll", "peek", "yarn", "hang", "nap", "pounce", "zoomies"];
+type Mode = "stroll" | "peek" | "yarn" | "hang" | "nap" | "pounce" | "zoomies" | "groom" | "belly" | "love";
+const POOL: Mode[] = ["stroll", "peek", "yarn", "belly", "hang", "nap", "groom", "pounce", "zoomies"];
 
 type Flip = "none" | "mirror" | "upside";
 type Prop = "yarn" | "butterfly" | null;
@@ -216,7 +218,20 @@ export function CatVisit({ seed, finale, label, scrollRef }: { seed: number; fin
         setVisible(true);
         getScore().chirp();
       };
-      return { wait, go, hold, plop, walkTo, skid, arrive, alive };
+      /** Wait up to ms for a tap or stroke on the cat. True if she touched it. */
+      const touched = async (ms: number) => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const hit = await new Promise<boolean>((r) => {
+          interrupt.current = () => r(true);
+          timer = setTimeout(() => r(false), ms);
+          running.push({ stop: () => r(false) });
+        });
+        clearTimeout(timer);
+        interrupt.current = null;
+        alive();
+        return hit;
+      };
+      return { wait, go, hold, plop, walkTo, skid, arrive, alive, touched };
     };
     type Kit = ReturnType<typeof kit>;
 
@@ -390,6 +405,58 @@ export function CatVisit({ seed, finale, label, scrollRef }: { seed: number; fin
         await walkTo(offL, 3.2, false);
       },
 
+      async groom({ walkTo, plop, wait, hold, arrive }) {
+        x.set(offR);
+        y.set(ground);
+        arrive();
+        await walkTo(W * 0.6 - S / 2);
+        await plop(-0.4);
+        await wait(450);
+        // A thorough wash. Petting her mid-wash only makes it last longer.
+        setPose("groom");
+        await hold(3000);
+        setPose("sit");
+        await wait(250);
+        say("✨", 1100);
+        setKiss((k) => k + 1);
+        await hold(1500);
+        await walkTo(offL);
+      },
+
+      async belly({ walkTo, plop, wait, hold, go, arrive, touched }) {
+        x.set(offL);
+        y.set(ground);
+        arrive();
+        await walkTo(W * 0.46 - S / 2);
+        await plop();
+        await wait(350);
+        // Flop.
+        setPose("belly");
+        puff(x.get() + S / 2);
+        await go(squash, [1, 0.8, 1.05, 1], { duration: 0.4, ease: "easeOut" });
+        say("♪", 1000);
+        if (await touched(4500)) {
+          // It was a trap: paws clamp, back legs kick.
+          setExcited(true);
+          say("!", 800);
+          haptic.purr();
+          await wait(1300);
+          setExcited(false);
+          setPose("sit");
+          await go(squash, [1, 0.9, 1], { duration: 0.3, ease: "easeOut" });
+          say("mrrp!", 1200);
+          setKiss((k) => k + 1);
+          await hold(1500);
+        } else {
+          // Nobody took the bait. Rolls back up, a little offended.
+          setPose("sit");
+          await go(squash, [1, 0.9, 1], { duration: 0.3, ease: "easeOut" });
+          say("…", 1000);
+          await hold(1000);
+        }
+        await walkTo(offR);
+      },
+
       async love({ walkTo, plop, wait, hold, arrive }) {
         x.set(offL);
         y.set(ground);
@@ -561,7 +628,9 @@ export function CatVisit({ seed, finale, label, scrollRef }: { seed: number; fin
       ? { top: S * 0.9, left: S / 2 }
       : pose === "walk"
         ? { top: S * 0.1, left: S / 2 + (flip === "mirror" ? -1 : 1) * S * 0.34 }
-        : pose === "peek"
+        : pose === "belly"
+          ? { top: S * 0.42, left: S * 0.3 }
+          : pose === "peek"
           ? { top: S * 0.14, left: S / 2 }
           : pose === "loaf"
             ? { top: S * 0.36, left: S * 0.38 }
