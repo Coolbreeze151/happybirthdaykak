@@ -453,8 +453,10 @@ function Head({ cx, cy, fur, happy, sleeping, eyeDx, eyeDy, twitch, tilt, kissin
       {/* Fluffy cheek tufts, then the head */}
       <path d="M48 56 L36 60 L46 64 L35 70 L48 71Z" fill={`url(#${fur})`} stroke="rgb(255 255 255 / 0.1)" strokeWidth="1" strokeLinejoin="round" />
       <path d="M112 56 L124 60 L114 64 L125 70 L112 71Z" fill={`url(#${fur})`} stroke="rgb(255 255 255 / 0.1)" strokeWidth="1" strokeLinejoin="round" />
-      {/* Red collar with its little heart tag, under the chin */}
-      <path d="M54 80 Q80 100 106 80" stroke="#8e1f2a" strokeWidth="5" strokeLinecap="round" fill="none" />
+      {/* Black collar with its little red heart tag, under the chin. A thin
+          sheen along the band keeps it readable against the black fur. */}
+      <path d="M54 80 Q80 100 106 80" stroke="#050505" strokeWidth="5.5" strokeLinecap="round" fill="none" />
+      <path d="M56 79.6 Q80 98 104 79.6" stroke="rgb(255 255 255 / 0.35)" strokeWidth="0.9" strokeLinecap="round" fill="none" />
       <path d="M80 93 c0 -3 -4.5 -3.4 -4.5 0 c0 3 4.5 5.6 4.5 7.2 c0 -1.6 4.5 -4.2 4.5 -7.2 c0 -3.4 -4.5 -3 -4.5 0z" fill="#e0313f" stroke="#7a1520" strokeWidth="0.8" />
       <circle cx="78.4" cy="94.4" r="0.9" fill="#fff" opacity="0.7" />
       <ellipse cx="80" cy="58" rx="35" ry="28" fill={`url(#${fur})`} stroke="rgb(255 255 255 / 0.12)" strokeWidth="1.2" />
@@ -571,7 +573,8 @@ function Walker({ fur, sheen, happy, pace, excited }: { fur: string; sheen: stri
           <path d="M116 60 L118 46 L127 56Z" fill="#a07e60" />
           <path d="M140 56 L156 40 L157 68Z" fill={`url(#${fur})`} stroke="rgb(255 255 255 / 0.12)" strokeWidth="1.2" strokeLinejoin="round" />
           <path d="M144 57 L153 48 L153 63Z" fill="#a07e60" />
-          <path d="M115 95 Q135 114 155 95" stroke="#8e1f2a" strokeWidth="4.5" strokeLinecap="round" fill="none" />
+          <path d="M115 95 Q135 114 155 95" stroke="#050505" strokeWidth="5" strokeLinecap="round" fill="none" />
+          <path d="M117 94.6 Q135 112 153 94.6" stroke="rgb(255 255 255 / 0.35)" strokeWidth="0.8" strokeLinecap="round" fill="none" />
           <path d="M135 104 c0 -2.6 -4 -3 -4 0 c0 2.6 4 4.8 4 6.2 c0 -1.4 4 -3.6 4 -6.2 c0 -3 -4 -2.6 -4 0z" fill="#e0313f" stroke="#7a1520" strokeWidth="0.8" />
           <ellipse cx="135" cy="78" rx="28" ry="23" fill={`url(#${fur})`} stroke="rgb(255 255 255 / 0.12)" strokeWidth="1.2" />
           <ellipse cx="135" cy="64" rx="13" ry="7" fill="#9a8a74" opacity="0.5" />
