@@ -22,7 +22,9 @@ const SWAT_REACH = S * 1.7; // touches this close to a sitting cat get swatted a
  *   stroll   walks in, plops down, gives her a slow blink, wanders off
  *   peek     pops up over the bottom edge, "?", looks around, ducks away
  *   yarn     chases a ball of yarn in, sits, "!", swats it and gives chase
- *   hang     dangles upside down from the top of the page, "mrrp?"
+ *   hang     dangles upside down from the top of the page, "mrrp?"; tap it
+ *            and it loses its grip ("eep!"), rights itself in mid-air, lands
+ *            on its feet, and insists it meant to do that
  *   nap      curls up for a snooze, stretches, carries on
  *   pounce   spots a butterfly, "!", wiggles, and leaps after it
  *   zoomies  a mad dash back and forth, skidding at each end
@@ -356,7 +358,8 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
         await walkTo(offL - 20, 2.4, false);
       },
 
-      async hang({ go, hold, arrive }) {
+      async hang(k) {
+        const { go, arrive, touched } = k;
         setPose("peek");
         setFlip("upside");
         x.set(W / 2 - S / 2);
@@ -365,14 +368,13 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
         // Paws hook over the top edge; the rest dangles into view.
         await go(y, top - S * 0.08, { type: "spring", stiffness: 170, damping: 12 });
         say("mrrp?", 1400);
-        void go(rot, [0, 7, -6, 4, -2, 0], { duration: 2.8, ease: "easeInOut" });
-        setLook(0.8);
-        await hold(1000);
-        setLook(-0.8);
-        await hold(1000);
-        setLook(0);
-        setKiss((k) => k + 1);
-        await hold(1500);
+        animate(rot, [0, 7, -6, 4, -2, 0], { duration: 2.8, ease: "easeInOut" });
+        // A tap at any point while it hangs there makes it lose its grip.
+        for (const [lookAt, ms] of [[0.8, 1000], [-0.8, 1000], [0, 1500]] as const) {
+          setLook(lookAt);
+          if (lookAt === 0) setKiss((n) => n + 1);
+          if (await touched(ms)) return fall(k);
+        }
         await go(y, -S - 10, { duration: 0.35, ease: "easeIn" });
       },
 
@@ -532,6 +534,51 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
         await wait(400);
         await walkTo(offR);
       },
+    };
+
+    // --- Losing its grip at the top of the page --------------------------------
+    /**
+     * Paws slip ("eep!"), it lets go, flails as it falls while twisting the
+     * right way up, lands on its feet with a bump, shakes it off, says it meant
+     * to do that, and restores its dignity with a quick wash before leaving.
+     */
+    const fall = async ({ go, wait, hold, plop, walkTo }: Kit) => {
+      rot.stop();
+      setExcited(true);
+      say("eep!", 900);
+      haptic.tap();
+      getScore().chirp();
+      // Scrabbling for a grip.
+      await go(rot, [0, -9, 8, -6, 4, 0], { duration: 0.45, ease: "easeInOut" });
+      // Let go: the long, surprised cat, still upside down, head where it was.
+      setFlip("none");
+      setPose("dangle");
+      setStruggle(1);
+      rot.set(180);
+      y.set(y.get() + S * 0.36);
+      const drop = ground - y.get();
+      const dur = 0.3 + Math.sqrt(Math.max(0, drop) / 2400);
+      // The righting reflex: it twists round on the way down, a touch past upright.
+      void go(rot, [180, 160, -10, 0], { duration: dur, times: [0, 0.2, 0.8, 1], ease: "easeInOut" });
+      await go(y, ground, { duration: dur, ease: [0.5, 0, 1, 0.5] });
+      // Lands on its feet.
+      setStruggle(0);
+      setExcited(false);
+      haptic.stamp();
+      getScore().stamp();
+      getScore().meow();
+      await plop();
+      await wait(250);
+      await go(rot, [0, -9, 9, -6, 6, -3, 0], { duration: 0.6, ease: "easeInOut" });
+      say("meant to do that", 1700);
+      await hold(1700);
+      // Composure, restored.
+      setPose("groom");
+      await hold(1500);
+      setPose("sit");
+      setKiss((n) => n + 1);
+      await hold(1000);
+      await walkTo(x.get() + S / 2 < W / 2 ? offL : offR);
     };
 
     // --- Picked up, and dropped ------------------------------------------------

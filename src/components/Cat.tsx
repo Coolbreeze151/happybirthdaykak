@@ -618,54 +618,56 @@ function Dangle({ fur, sheen, happy, eyeDx, eyeDy, twitch, kissing, struggle }: 
       <motion.g animate={{ rotate: [-3 - 7 * s, 3 + 7 * s] }} transition={loop(0.9, 0.22)} style={pivot(80, 40)}>
         {/* Tail: swinging, or lashing */}
         <motion.path
-          d="M80 196 C76 214 88 228 80 246"
+          d="M80 194 C76 212 88 226 80 244"
           stroke={`url(#${fur})`}
           strokeWidth="12"
           strokeLinecap="round"
           fill="none"
           animate={{ rotate: [-16 - 18 * s, 16 + 18 * s] }}
           transition={loop(0.7, 0.16)}
-          style={pivot(80, 196)}
+          style={pivot(80, 194)}
         />
         {/* Back legs: dangling, or bicycling */}
-        {[66, 94].map((lx, i) => (
+        {[54, 106].map((lx, i) => (
           <motion.rect
             key={lx}
-            x={lx - 7}
-            y={176}
-            width={14}
-            height={36}
-            rx={7}
+            x={lx - 8.5}
+            y={180}
+            width={17}
+            height={32}
+            rx={8.5}
             fill="#26252c"
             animate={{ rotate: i ? [-6 - 26 * s, 8 + 24 * s] : [8 + 24 * s, -6 - 26 * s] }}
             transition={loop(0.8, 0.13)}
-            style={pivot(lx, 178)}
+            style={pivot(lx, 184)}
           />
         ))}
         {/* The long body, twisting */}
-        <motion.g animate={{ scaleX: [1, 1 - 0.08 * s] }} transition={loop(1.2, 0.18)} style={pivot(80, 130)}>
+        <motion.g animate={{ scaleX: [1, 1 - 0.08 * s] }} transition={loop(1.2, 0.18)} style={pivot(80, 150)}>
           <path
-            d="M58 70 C46 104 48 152 58 184 C64 200 96 200 102 184 C112 152 114 104 102 70Z"
+            d="M62 70 C42 96 14 132 18 164 C22 196 52 200 80 200 C108 200 138 196 142 164 C146 132 118 96 98 70Z"
             fill={`url(#${fur})`}
             stroke="rgb(255 255 255 / 0.12)"
             strokeWidth="1.5"
           />
-          <ellipse cx="80" cy="128" rx="18" ry="36" fill={`url(#${sheen})`} />
+          <ellipse cx="80" cy="150" rx="40" ry="34" fill={`url(#${sheen})`} />
+          {/* The belly fluff, hanging heavy */}
+          <path d="M58 184 l4 -6 4 6 4 -6 4 6 4 -6 4 6 4 -6 4 6 4 -6 4 6" stroke="rgb(255 255 255 / 0.09)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
         </motion.g>
         {/* Front paws: limp, or flailing */}
-        {[62, 98].map((lx, i) => (
+        {[50, 110].map((lx, i) => (
           <motion.rect
             key={lx}
-            x={lx - 6.5}
-            y={86}
-            width={13}
-            height={44}
-            rx={6.5}
+            x={lx - 7.5}
+            y={90}
+            width={15}
+            height={40}
+            rx={7.5}
             fill="#26252c"
             stroke="rgb(255 255 255 / 0.1)"
             animate={{ rotate: i ? [3 - 10 * s, -5 - 40 * s] : [-3 + 10 * s, 5 + 40 * s] }}
             transition={loop(0.9, 0.17)}
-            style={pivot(lx, 88)}
+            style={pivot(lx, 92)}
           />
         ))}
         <Head cx={80} cy={50} fur={fur} happy={happy} sleeping={false} eyeDx={eyeDx} eyeDy={eyeDy} twitch={twitch} kissing={kissing} excited open={s > 0.5} />
