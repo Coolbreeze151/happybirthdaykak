@@ -595,6 +595,20 @@ export function CatVisit({ seed, finale, label, scrollRef }: { seed: number; fin
     };
   }, [seed, finale, reduce, scrollRef, x, y, rot, squash, propX, propY]);
 
+  // --- iPhone: keep a drag on the cat from turning into a scroll -------------
+  // Safari can start scrolling (and cancel the pointer) before the drag gets far
+  // enough to count as a lift; touch-action alone does not always stop it. A
+  // non-passive touchmove that calls preventDefault does. Taps are unaffected.
+  useEffect(() => {
+    const el = stage.current;
+    if (reduce || !el) return;
+    const hold = (e: TouchEvent) => {
+      if (press.current && e.cancelable) e.preventDefault();
+    };
+    el.addEventListener("touchmove", hold, { passive: false });
+    return () => el.removeEventListener("touchmove", hold);
+  }, [reduce]);
+
   // --- Eyes follow her touch --------------------------------------------------
   useEffect(() => {
     if (reduce) return;
@@ -699,7 +713,7 @@ export function CatVisit({ seed, finale, label, scrollRef }: { seed: number; fin
 
       {visible && (
         <motion.div
-          className="pointer-events-auto absolute top-0 left-0 touch-none"
+          className="pointer-events-auto absolute top-0 left-0 touch-none select-none [-webkit-touch-callout:none]"
           style={{
             x,
             y,
