@@ -8,6 +8,7 @@ import { Cat, type Pose } from "./Cat";
 
 const S = 116; // cat size, px
 const SPEED = 120; // walking speed, px per second
+const LINGER = 3; // every pause in a scene lasts this many times its written length, so the cat hangs around
 const VISITS_KEY = "kak-cat-visits-v1";
 const TIP_KEY = "kak-cat-tip-v1";
 const LASER_TIP_KEY = "kak-cat-laser-tip-v1";
@@ -36,8 +37,8 @@ const HOLD_AT = 0.8;
  *   belly    flops over, paws up; rub the belly and spring the trap
  *   hide     "hide & seek?", then dashes off to hide behind the "Back to all
  *            letters" button, tail sticking out; tap the tail to find it
- *   love     (the last letter) sits with her as hearts float up
- *   sign     (the end of the last letter) walks up the page, rears up and
+ *   sign     (the last letter, its only visit, once she reaches the end)
+ *            walks up the page, rears up and
  *            stamps "Forever & always" with both front paws, then picks up the
  *            sealed letter in its mouth, carries it to a little red postbox,
  *            pops it in, then curls up beside the stamp and stays with her
@@ -60,7 +61,7 @@ const HOLD_AT = 0.8;
  * And if she reads quietly for a while, it sneaks back to curl up beside her,
  * startling awake when she scrolls or touches the screen.
  */
-type Mode = "stroll" | "peek" | "yarn" | "hang" | "nap" | "pounce" | "zoomies" | "groom" | "belly" | "hide" | "love";
+type Mode = "stroll" | "peek" | "yarn" | "hang" | "nap" | "pounce" | "zoomies" | "groom" | "belly" | "hide";
 const POOL: Mode[] = ["stroll", "peek", "yarn", "belly", "hang", "hide", "nap", "groom", "pounce", "zoomies"];
 
 type Flip = "none" | "mirror" | "upside";
@@ -168,7 +169,7 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef, si
   useEffect(() => {
     if (reduce) return;
     const visit = nextVisit(seed);
-    const mode: Mode = finale && visit === 0 ? "love" : POOL[(seed + visit) % POOL.length];
+    const mode: Mode = POOL[(seed + visit) % POOL.length];
     let disposed = false;
     let current: Run = { dead: true, stop: () => {} };
     let busy = true;
@@ -230,7 +231,7 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef, si
       };
       /** Stay put for a while; petting adds time. */
       const hold = async (ms: number) => {
-        holdUntil.current = Date.now() + ms;
+        holdUntil.current = Date.now() + ms * LINGER;
         while (Date.now() < holdUntil.current) await wait(120);
       };
       /** Sitting down with a little weight to it: a squash, a settle, a puff of dust. */
@@ -282,7 +283,7 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef, si
         let timer: ReturnType<typeof setTimeout> | undefined;
         const hit = await new Promise<boolean>((r) => {
           interrupt.current = () => r(true);
-          timer = setTimeout(() => r(false), ms);
+          timer = setTimeout(() => r(false), ms * LINGER);
           running.push({ stop: () => r(false) });
         });
         clearTimeout(timer);
@@ -547,25 +548,6 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef, si
         setHidden(true);
       },
 
-      async love({ walkTo, plop, wait, hold, arrive }) {
-        x.set(offL);
-        y.set(ground);
-        arrive();
-        await walkTo(W * 0.5 - S / 2);
-        await plop();
-        await wait(400);
-        for (let i = 0; i < 3; i++) {
-          setCheer((c) => c + 1);
-          await wait(650);
-        }
-        setKiss((k) => k + 1);
-        await hold(1600);
-        setPose("loaf");
-        await hold(2400);
-        setPose("sit");
-        await wait(400);
-        await walkTo(offR);
-      },
     };
 
     // --- Losing its grip at the top of the page --------------------------------
@@ -1081,7 +1063,8 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef, si
     let lastActive = Date.now();
     let napping = false;
     let wake: (() => void) | null = null;
-    let companyDone = false;
+    // On the last letter the cat makes one entrance only: to sign it at the end.
+    let companyDone = finale;
     const company = async ({ walkTo, plop, wait, alive }: Kit) => {
       x.set(offL);
       y.set(ground);
@@ -1118,9 +1101,9 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef, si
     }, 1500);
 
     // Let the letter finish opening first, then the scene for this visit.
-    // (Unless it has already been called over to sign the last letter.)
+    // (Not on the last letter: there the cat waits to be called over to sign.)
     const start = setTimeout(() => {
-      if (!disposed && current.dead) play(scenes[mode]);
+      if (!disposed && !finale && current.dead) play(scenes[mode]);
     }, 1100);
 
     return () => {
