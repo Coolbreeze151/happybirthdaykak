@@ -68,15 +68,15 @@ const MUZZLE = "#d2b08a";
  * so they turn with each part. Each streak breaks off before it reaches the
  * next, like the marbled patches on her coat, never a stripe from side to side.
  */
-const BANDS = Array.from({ length: 17 }, (_, i) => {
-  const y = -64 + i * 20;
+const BANDS = Array.from({ length: 21 }, (_, i) => {
+  const y = -64 + i * 16;
   const a = 4 + (i % 4) * 1.5;
   const l = 12 + (i % 3) * 4;
   let d = `M-100 ${y}`;
   for (let k = 0; k < 400 / (2 * l); k++) d += ` q${l / 2} ${-a} ${l} 0 t${l} 0`;
   const on = 10 + ((i * 7) % 4) * 4;
   const dash = `${on} ${30 + ((i * 5) % 3) * 12} ${on * 0.6} ${44 + ((i * 3) % 4) * 8}`;
-  return { d, w: 2 + (i % 3) * 0.9, o: 0.16 + (i % 3) * 0.05, dash, off: (i * 37) % 90 };
+  return { d, w: 2 + (i % 3) * 0.9, o: 0.19 + (i % 3) * 0.05, dash, off: (i * 37) % 90 };
 });
 const pivot = (x: number, y: number) => ({ transformBox: "view-box", originX: `${x}px`, originY: `${y}px` }) as const;
 
