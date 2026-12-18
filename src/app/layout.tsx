@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { Caveat, Fraunces, Google_Sans_Flex, Literata } from "next/font/google";
+import { Caveat, Fraunces, Literata } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
 const display = Fraunces({
@@ -22,10 +23,16 @@ const hand = Caveat({
   subsets: ["latin"],
 });
 
-const sans = Google_Sans_Flex({
+// Google Sans Flex (SIL Open Font License), Latin subset, saved in the project.
+// Google Fonts now serves this font from links that next/font/google cannot
+// fetch, which failed every build. Axes: opsz 6–144, wdth 25–151, wght 1–1000, ROND 0–100.
+const sans = localFont({
+  src: "./fonts/GoogleSansFlex-latin.woff2",
   variable: "--font-sans",
-  subsets: ["latin"],
-  axes: ["ROND", "opsz", "wdth"],
+  weight: "1 1000",
+  style: "normal",
+  display: "swap",
+  declarations: [{ prop: "font-stretch", value: "25% 151%" }],
   adjustFontFallback: false,
   fallback: ["system-ui", "Roboto", "sans-serif"],
 });
