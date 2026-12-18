@@ -37,6 +37,10 @@ const HOLD_AT = 0.8;
  *   hide     "hide & seek?", then dashes off to hide behind the "Back to all
  *            letters" button, tail sticking out; tap the tail to find it
  *   love     (the last letter) sits with her as hearts float up
+ *   sign     (the end of the last letter) walks up the page, rears up and
+ *            stamps "Forever & always" with both front paws, then picks up the
+ *            sealed letter in its mouth, carries it to a little red postbox,
+ *            pops it in, then curls up beside the stamp and stays with her
  *
  * Re-opening a letter brings a different scene, so re-reading never repeats.
  *
@@ -103,9 +107,14 @@ type Props = {
   onHiding?: (hiding: boolean) => void;
   /** Hide & seek: CatVisit puts its "found you" handler here, for the hiding spot to call with its position. */
   seekRef?: RefObject<((spot: DOMRect) => void) | null>;
+  /**
+   * The last letter: CatVisit puts its "come and sign" handler here. The letter
+   * calls it with where the stamp goes and what to do the moment the paws press.
+   */
+  signRef?: RefObject<((spot: () => DOMRect, onPress: () => void) => void) | null>;
 };
 
-export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: Props) {
+export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef, signRef }: Props) {
   const reduce = useReducedMotion();
   const stage = useRef<HTMLDivElement>(null);
   const safeTop = useRef<HTMLDivElement>(null);
@@ -119,6 +128,12 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
   const propY = useMotionValue(0);
   // A ball rolls: its spin follows how far it has travelled.
   const propSpin = useTransform(propX, (v) => (v / 15) * (180 / Math.PI));
+  // The sealed letter, carried in the cat's mouth or dropping into the postbox
+  const [letter, setLetter] = useState<"mouth" | "drop" | null>(null);
+  const [postbox, setPostbox] = useState(false);
+  const boxX = useMotionValue(0);
+  const boxY = useMotionValue(0);
+  const boxTilt = useMotionValue(0);
   const dotX = useMotionValue(-999);
   const dotY = useMotionValue(0);
   const catEl = useRef<HTMLDivElement>(null);
@@ -163,7 +178,10 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
     const top = safeTop.current!.offsetHeight;
     const H = stage.current!.clientHeight - safeBottom.current!.offsetHeight;
     const ground = H - S - 4;
-    const feet = ground + S * 0.95;
+    // Where the cat's feet touch the paper: the bottom of the screen, except
+    // while it walks up the page to sign the last letter.
+    const groundFeet = ground + S * 0.95;
+    let feet = groundFeet;
     const offL = -S - 30;
     const offR = W + 30;
     const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -283,6 +301,7 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
       hidden = h;
       onHiding?.(h);
     };
+    let stayScene: ((k: Kit) => Promise<void>) | null = null;
     const play = (scene: (k: Kit) => Promise<void>) => {
       setHidden(false);
       current.dead = true;
@@ -295,6 +314,12 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
       (async () => {
         try {
           await scene(kit(run));
+          // Once it has signed the last letter, it comes back after anything
+          // else she does with it (a cuddle, the laser) and stays.
+          if (current === run && stayScene && scene !== stayScene) {
+            play(stayScene);
+            return;
+          }
           if (current === run) {
             setVisible(false);
             setProp(null);
@@ -715,6 +740,178 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
     };
     if (seekRef) seekRef.current = (spot) => play(found(spot));
 
+    // --- The last letter: signed, sealed, posted --------------------------------
+    /**
+     * Walks up the page to the end of the letter, rears up and stamps it with
+     * both front paws, then posts it: carries the sealed letter in its mouth to
+     * a little red postbox, pops it in, and curls up beside the stamp for good.
+     * It never leaves this letter on its own. Everything it stands on
+     * moves with the page if she scrolls meanwhile.
+     */
+    const sign = (spot: () => DOMRect, onPress: () => void) => async ({ go, wait, hold, walkTo, plop, arrive }: Kit) => {
+      let pressed = false;
+      const press = () => {
+        if (pressed) return;
+        pressed = true;
+        onPress();
+      };
+      // Measured against the stage every time: the sheet may still be sliding in.
+      const rel = () => {
+        const r = spot();
+        const b = stage.current!.getBoundingClientRect();
+        return { cx: r.left - b.left + r.width / 2, cy: r.top - b.top + r.height / 2 };
+      };
+      let last = rel().cy;
+      // It stands in the stamp's row, feet on the paper just under the stamp,
+      // so it never covers the buttons below. It rears up and slams both front
+      // paws down there: that is where the prints go.
+      const atRest = () => rel().cy + 30 - S * 0.95;
+      const follow = () => {
+        const now = rel().cy;
+        const d = now - last;
+        last = now;
+        if (!d) return;
+        y.set(y.get() + d);
+        boxY.set(boxY.get() + d);
+        feet += d;
+      };
+      scroller?.addEventListener("scroll", follow, { passive: true });
+      try {
+        const cx = rel().cx;
+        const restY = atRest();
+        feet = restY + S * 0.95;
+        rot.set(0);
+        squash.set(1);
+        setLetter(null);
+        if (!live.current.visible || y.get() !== restY) {
+          setVisible(false);
+          x.set(cx < W / 2 ? offR : offL);
+          y.set(restY);
+        }
+        arrive();
+        setVisible(true);
+        await walkTo(cx - S / 2, 1.6, false);
+        await plop(0);
+        say("✍︎", 900);
+        await wait(700);
+        // Rear up, paws high…
+        reachAngle.set(0);
+        setPose("reach");
+        setExcited(false);
+        await go(y, atRest() - S * 0.24, { type: "spring", stiffness: 380, damping: 20 });
+        await wait(380);
+        // …and stamp!
+        await go(y, atRest(), { duration: 0.11, ease: "easeIn" });
+        press();
+        puff(x.get() + S / 2);
+        await go(squash, [1, 0.86, 1.03, 1], { duration: 0.34, ease: "easeOut" });
+        setPose("sit");
+        setKiss((k) => k + 1);
+        setCheer((c) => c + 1);
+        say("signed ♥", 1300);
+        await hold(1500);
+
+        // Posting it: the sealed letter, in its mouth, off to the postbox.
+        const toRight = cx < W * 0.55;
+        const boxW = 58;
+        const bx = toRight ? W - boxW - 14 : 14;
+        boxX.set(toRight ? W + 20 : -boxW - 20);
+        boxY.set(feet - 92);
+        boxTilt.set(0);
+        setPostbox(true);
+        void go(boxX, bx, { type: "spring", stiffness: 170, damping: 18 });
+        setLetter("mouth");
+        haptic.open();
+        say("special delivery!", 1500);
+        await wait(700);
+        // Stops beside the box, facing it, so the letter is right at the slot.
+        await walkTo(toRight ? bx - S * 0.86 : bx + boxW - S * 0.14, 1.8, false);
+        setPose("sit");
+        setFlip(toRight ? "none" : "mirror");
+        setLook(toRight ? 0.8 : -0.8);
+        await wait(250);
+        setLetter("drop");
+        await wait(380);
+        setLetter(null);
+        haptic.success();
+        getScore().chime(7);
+        await go(boxTilt, [0, -5, 4, -2, 0], { duration: 0.5, ease: "easeOut" });
+        setCheer((c) => c + 1);
+        await wait(250);
+        setCheer((c) => c + 1);
+        setLook(0);
+        setKiss((k) => k + 1);
+        await hold(1600);
+        void go(boxX, toRight ? W + 20 : -boxW - 20, { duration: 0.5, ease: "easeIn" });
+        await wait(300);
+        setPostbox(false);
+        // Then it stays with her: back beside the stamp, curled up for good.
+        stayScene = stayBeside(spot, toRight);
+        scroller?.removeEventListener("scroll", follow);
+        play(stayScene);
+      } finally {
+        press();
+        scroller?.removeEventListener("scroll", follow);
+        if (!stayScene) feet = groundFeet;
+        setLetter(null);
+        setPostbox(false);
+      }
+    };
+    /** Beside the signed stamp, curled up, keeping her company for as long as she reads. */
+    const stayBeside = (spot: () => DOMRect, right: boolean) => async ({ wait, hold, walkTo, plop }: Kit) => {
+      const rel = () => {
+        const r = spot();
+        const b = stage.current!.getBoundingClientRect();
+        return { cx: r.left - b.left + r.width / 2, cy: r.top - b.top + r.height / 2 };
+      };
+      const restY = () => rel().cy + 30 - S * 0.95;
+      let last = rel().cy;
+      const follow = () => {
+        const now = rel().cy;
+        const d = now - last;
+        last = now;
+        if (!d) return;
+        y.set(y.get() + d);
+        feet += d;
+      };
+      scroller?.addEventListener("scroll", follow, { passive: true });
+      try {
+        last = rel().cy;
+        const cx = rel().cx;
+        const ry = restY();
+        feet = ry + S * 0.95;
+        rot.set(0);
+        squash.set(1);
+        if (!live.current.visible || Math.abs(y.get() - ry) > 2) {
+          // Coming back after something else: walk in along the paper.
+          setVisible(false);
+          x.set(right ? offR : offL);
+          y.set(ry);
+        }
+        setVisible(true);
+        await walkTo(clamp(right ? cx + 58 : cx - 58 - S, 6, W - S - 6), 1);
+        await plop(right ? -0.5 : 0.5);
+        setKiss((k) => k + 1);
+        await hold(2200);
+        for (let n = 0; ; n++) {
+          setPose("loaf");
+          await hold(7000);
+          // Now and then it stirs, looks up at her, and settles again.
+          setPose("sit");
+          setLook(n % 2 ? 0.4 : -0.4);
+          await wait(400);
+          setLook(0);
+          setKiss((k) => k + 1);
+          if (n % 2) setCheer((c) => c + 1);
+          await hold(1800);
+        }
+      } finally {
+        scroller?.removeEventListener("scroll", follow);
+        feet = groundFeet;
+      }
+    };
+    if (signRef) signRef.current = (spot, onPress) => play(sign(spot, onPress));
+
     // --- The laser dot ----------------------------------------------------------
     let laser: { x: number; y: number } | null = null;
     /**
@@ -908,8 +1105,9 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
     }, 1500);
 
     // Let the letter finish opening first, then the scene for this visit.
+    // (Unless it has already been called over to sign the last letter.)
     const start = setTimeout(() => {
-      if (!disposed) play(scenes[mode]);
+      if (!disposed && current.dead) play(scenes[mode]);
     }, 1100);
 
     return () => {
@@ -933,10 +1131,11 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
       stopStruggling();
       setHidden(false);
       if (seekRef) seekRef.current = null;
+      if (signRef) signRef.current = null;
       interrupt.current?.();
       api.current = null;
     };
-  }, [seed, finale, reduce, scrollRef, onHiding, seekRef, x, y, rot, squash, propX, propY, dotX, dotY, reachAngle]);
+  }, [seed, finale, reduce, scrollRef, onHiding, seekRef, signRef, x, y, rot, squash, propX, propY, dotX, dotY, reachAngle, boxX, boxY, boxTilt]);
 
   // --- iPhone: keep a drag on the cat from turning into a scroll -------------
   // Safari can start scrolling (and cancel the pointer) before the drag gets far
@@ -1062,6 +1261,21 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
         </motion.div>
       )}
 
+      {/* The little red postbox, for posting the last letter */}
+      <AnimatePresence>
+        {postbox && (
+          <motion.div
+            key="postbox"
+            className="absolute top-0 left-0 h-[92px] w-[58px]"
+            style={{ x: boxX, y: boxY, rotate: boxTilt, originX: 0.5, originY: 1 }}
+            exit={{ opacity: 0, transition: { duration: 0.2 } }}
+            aria-hidden
+          >
+            <Postbox />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {visible && (
         <motion.div
           ref={catEl}
@@ -1110,7 +1324,27 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
             if (p?.lifted) api.current?.release();
           }}
         >
-          <div className="h-full w-full" style={{ transform: inner }}>
+          <div className="relative h-full w-full" style={{ transform: inner }}>
+            {/* The sealed letter: held in its mouth, then popped into the postbox */}
+            <AnimatePresence>
+              {letter && (
+                <motion.div
+                  key="letter"
+                  className="pointer-events-none absolute z-10 h-[24px] w-[32px]"
+                  style={{ translateX: "-50%", translateY: "-50%" }}
+                  initial={{ left: pose === "walk" ? S * 0.86 : S * 0.5, top: pose === "walk" ? S * 0.6 : S * 0.56, scale: 0.3, rotate: -18, opacity: 0 }}
+                  animate={
+                    letter === "drop"
+                      ? { left: S * 1.11, top: S * 0.3, scale: 0.55, rotate: 0, opacity: 0, transition: { duration: 0.38, ease: [0.4, 0, 0.6, 1] } }
+                      : { left: pose === "walk" ? S * 0.86 : S * 0.5, top: pose === "walk" ? S * 0.6 : S * 0.56, scale: 1, rotate: pose === "walk" ? -8 : 0, opacity: 1 }
+                  }
+                  exit={{ opacity: 0, transition: { duration: 0.1 } }}
+                  transition={{ type: "spring", stiffness: 420, damping: 22 }}
+                >
+                  <Envelope />
+                </motion.div>
+              )}
+            </AnimatePresence>
             <Cat
               pose={pose}
               look={flip === "upside" ? -look : look}
@@ -1175,6 +1409,37 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
         )}
       </AnimatePresence>
     </motion.div>
+  );
+}
+
+/** A sealed love letter: cream envelope, red heart seal. */
+function Envelope() {
+  return (
+    <svg viewBox="0 0 32 24" className="h-full w-full overflow-visible drop-shadow-[0_2px_2px_rgba(43,42,51,0.3)]">
+      <rect x="1" y="1" width="30" height="22" rx="2.5" fill="#fff8ec" stroke="#d9c9ad" strokeWidth="1" />
+      <path d="M1.5 2.5 L16 13.5 L30.5 2.5" fill="none" stroke="#d9c9ad" strokeWidth="1.2" strokeLinejoin="round" />
+      <path d="M16 18 C11 14.5 11.5 10.5 14 10.5 C15 10.5 15.6 11.1 16 11.8 C16.4 11.1 17 10.5 18 10.5 C20.5 10.5 21 14.5 16 18Z" fill="#c8323d" />
+    </svg>
+  );
+}
+
+/** A little red pillar postbox: domed cap, letter slot, a heart on the door. */
+function Postbox() {
+  return (
+    <svg viewBox="0 0 58 92" className="h-full w-full overflow-visible drop-shadow-[0_6px_8px_rgba(43,42,51,0.25)]">
+      <ellipse cx="29" cy="90" rx="26" ry="3" fill="#000" opacity="0.18" />
+      <rect x="6" y="20" width="46" height="68" rx="5" fill="#d33a36" />
+      <path d="M4 22 C4 6 54 6 54 22 Z" fill="#b92d2a" />
+      <rect x="3" y="19" width="52" height="6" rx="3" fill="#a82724" />
+      {/* Letter slot */}
+      <rect x="14" y="31" width="30" height="5" rx="2.5" fill="#3a1614" />
+      <rect x="12" y="29" width="34" height="2" rx="1" fill="#e9625d" opacity="0.6" />
+      {/* Door, with a heart */}
+      <rect x="13" y="44" width="32" height="34" rx="4" fill="#c2322f" stroke="#a82724" strokeWidth="1.2" />
+      <path d="M29 68 C22 63 22.5 56 26 56 C27.4 56 28.4 56.9 29 58 C29.6 56.9 30.6 56 32 56 C35.5 56 36 63 29 68Z" fill="#fff5ea" />
+      <rect x="4" y="84" width="50" height="5" rx="2" fill="#8f211f" />
+      <path d="M10 26 V82" stroke="#fff" strokeWidth="2" opacity="0.14" strokeLinecap="round" />
+    </svg>
   );
 }
 

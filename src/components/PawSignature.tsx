@@ -6,6 +6,34 @@ import { motion, useReducedMotion } from "motion/react";
 import { haptic } from "@/lib/haptics";
 import { getScore } from "@/lib/score";
 
+/** An inky paw print, pressed onto the paper. */
+export function PawPrint({ size = 30, rotate = 0, className }: { size?: number; rotate?: number; className?: string }) {
+  return (
+    <motion.svg
+      viewBox="0 0 40 40"
+      className={className}
+      style={{ width: size, height: size, mixBlendMode: "multiply" }}
+      initial={{ opacity: 0, scale: 1.3, rotate }}
+      animate={{ opacity: 0.85, scale: 1, rotate }}
+      transition={{ duration: 0.16, ease: "easeOut" }}
+      aria-hidden
+    >
+      <g fill="#2b2a33">
+        <path d="M20 37 C11 37 8 31 10 26 C12 21 16 19 20 19 C24 19 28 21 30 26 C32 31 29 37 20 37Z" />
+        <ellipse cx="7.5" cy="16" rx="4.2" ry="5.2" transform="rotate(-20 7.5 16)" />
+        <ellipse cx="15" cy="9" rx="4.2" ry="5.4" transform="rotate(-6 15 9)" />
+        <ellipse cx="25" cy="9" rx="4.2" ry="5.4" transform="rotate(6 25 9)" />
+        <ellipse cx="32.5" cy="16" rx="4.2" ry="5.2" transform="rotate(20 32.5 16)" />
+      </g>
+      <g fill="#fffcf5" opacity="0.35">
+        <circle cx="17" cy="29" r="1.2" />
+        <circle cx="23" cy="32" r="0.9" />
+        <circle cx="15" cy="10" r="0.8" />
+      </g>
+    </motion.svg>
+  );
+}
+
 /**
  * The cat co-signs: a big black paw reaches up from the bottom of the
  * screen, presses down with a thunk, and leaves an inky paw print here.

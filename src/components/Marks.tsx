@@ -53,14 +53,15 @@ export function GoldStar({ className, delay = 0, animate = true }: { className?:
 }
 
 /** A slightly smudged rubber stamp. */
-export function Stamp({ children, className, delay = 0, color = "var(--redpen)" }: { children: React.ReactNode; className?: string; delay?: number; color?: string }) {
+/** `pressed`: put down by a paw, so it lands at once instead of dropping in from above. */
+export function Stamp({ children, className, delay = 0, color = "var(--redpen)", pressed = false }: { children: React.ReactNode; className?: string; delay?: number; color?: string; pressed?: boolean }) {
   return (
     <motion.div
       className={`inline-flex flex-col items-center justify-center rounded-xl border-[3px] px-3 py-1.5 text-center leading-none font-black tracking-[0.12em] uppercase ${className ?? ""}`}
       style={{ color, borderColor: color, mixBlendMode: "multiply" }}
-      initial={{ scale: 2.4, opacity: 0, rotate: -4 }}
+      initial={pressed ? { scale: 1.12, opacity: 0, rotate: -10 } : { scale: 2.4, opacity: 0, rotate: -4 }}
       animate={{ scale: 1, opacity: 0.88, rotate: -10 }}
-      transition={{ delay, type: "spring", stiffness: 520, damping: 22 }}
+      transition={pressed ? { delay, duration: 0.16, ease: "easeOut" } : { delay, type: "spring", stiffness: 520, damping: 22 }}
       aria-hidden
     >
       {children}

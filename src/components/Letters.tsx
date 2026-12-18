@@ -9,7 +9,7 @@ import { Cat } from "./Cat";
 import { CatVisit } from "./CatVisit";
 import { Emblem } from "./Emblems";
 import { GoldStar, RedTick, Stamp } from "./Marks";
-import { PawSignature } from "./PawSignature";
+import { PawPrint, PawSignature } from "./PawSignature";
 
 const spring = { type: "spring", stiffness: 260, damping: 30 } as const;
 
@@ -100,8 +100,8 @@ export function LetterGrid({ letters, read, openId, nickname, catName, onOpen }:
   );
 }
 
-/** The Nama / Subjek label on the front of every Malaysian exercise book. */
-function BookLabel({ from, subject, deep, large }: { from: string; subject: string; deep: string; large?: boolean }) {
+/** The Name label on the front of every Malaysian exercise book. */
+function BookLabel({ from, deep, large }: { from: string; deep: string; large?: boolean }) {
   const caption = "shrink-0 font-semibold tracking-[0.12em] text-paper-muted uppercase";
   // Handwriting leans right: a last letter's tail can reach past its box, and
   // truncate's overflow clip would cut it off. The padding gives it room.
@@ -111,27 +111,21 @@ function BookLabel({ from, subject, deep, large }: { from: string; subject: stri
     return (
       <div className="w-[min(280px,84%)] rounded-[10px] bg-paper px-4 py-3 text-left text-paper-ink">
         <div className={row}>
-          <span className={`${caption} text-[10px]`}>Nama</span>
+          <span className={`${caption} text-[10px]`}>Name</span>
           <span className={`${ink} text-[26px] leading-[1.25] font-bold`} style={{ color: deep }}>
             {from}
           </span>
         </div>
-        <div className={`${row} mt-1`}>
-          <span className={`${caption} text-[10px]`}>Subjek</span>
-          <span className={`${ink} text-[20px] leading-[1.25]`}>{subject}</span>
-        </div>
       </div>
     );
   }
-  // Stacked on the small cover, so full names and subjects fit.
+  // Stacked on the small cover, so full names fit.
   return (
     <div className="w-full rounded-[10px] bg-paper px-2.5 pt-1.5 pb-1 text-left text-paper-ink shadow-[0_1px_0_rgba(0,0,0,0.06)]">
-      <span className={`${caption} block text-[8px] leading-[10px]`}>Nama</span>
+      <span className={`${caption} block text-[8px] leading-[10px]`}>Name</span>
       <span className="font-hand line-clamp-2 block border-b border-dotted border-paper-ink/25 pr-[0.25em] text-[clamp(16px,5.2vw,21px)] leading-[1.15] font-bold break-words" style={{ color: deep }}>
         {from}
       </span>
-      <span className={`${caption} mt-1 block text-[8px] leading-[10px]`}>Subjek</span>
-      <span className="font-hand block truncate pr-[0.25em] text-[clamp(15px,4.3vw,17px)] leading-[1.2]">{subject}</span>
     </div>
   );
 }
@@ -171,7 +165,7 @@ function ExerciseBook({ letter, isRead, onOpen }: { letter: Letter; isRead: bool
       </motion.span>
 
       <motion.span layout="position" className="relative block pr-3 pb-3">
-        <BookLabel from={letter.from} subject={letter.subject} deep={deep} />
+        <BookLabel from={letter.from} deep={deep} />
       </motion.span>
 
       {isRead && (
@@ -341,6 +335,10 @@ export function LetterSheet({ letter, index, total, shared, catLabel, next, onCl
   const titleY = useTransform(scrollY, [170, 250], [8, 0]);
   const love = !!letter.finale;
   const [marked, setMarked] = useState(false);
+  // The last letter: the cat comes and stamps it with both paws.
+  const [signed, setSigned] = useState(false);
+  const sign = useRef<((spot: () => DOMRect, onPress: () => void) => void) | null>(null);
+  const markSpot = useRef<HTMLDivElement>(null);
   // Hide & seek: the cat hides behind the "Back to all letters" button.
   const [hiding, setHiding] = useState(false);
   const seek = useRef<((spot: DOMRect) => void) | null>(null);
@@ -431,7 +429,7 @@ export function LetterSheet({ letter, index, total, shared, catLabel, next, onCl
               </>
             ) : (
               <div className="mt-2 flex w-full justify-center">
-                <BookLabel from={letter.from} subject={letter.subject} deep={deep} large />
+                <BookLabel from={letter.from} deep={deep} large />
               </div>
             )}
           </motion.div>
@@ -467,10 +465,29 @@ export function LetterSheet({ letter, index, total, shared, catLabel, next, onCl
 
             {/* When she reaches the end, it gets "marked": a gold star or, for the last letter, a kiss of wax. */}
             <motion.div
+              ref={markSpot}
               className="relative mt-4 flex h-16 items-center justify-center gap-3"
               onViewportEnter={() => {
                 if (marked) return;
                 setMarked(true);
+                if (love) {
+                  // The cat walks up and presses the stamp itself. If it can't
+                  // (reduced motion, or it never arrives), the stamp still lands.
+                  let done = false;
+                  const press = () => {
+                    if (done) return;
+                    done = true;
+                    setSigned(true);
+                    haptic.stamp();
+                    getScore().stamp();
+                  };
+                  if (sign.current && markSpot.current) {
+                    const el = markSpot.current;
+                    sign.current(() => el.getBoundingClientRect(), press);
+                    setTimeout(press, 12000);
+                  } else setTimeout(press, 350);
+                  return;
+                }
                 setTimeout(() => {
                   haptic.stamp();
                   getScore().stamp();
@@ -479,13 +496,19 @@ export function LetterSheet({ letter, index, total, shared, catLabel, next, onCl
               viewport={{ once: true, amount: 1, root: scroller }}
               aria-hidden
             >
-              {marked &&
-                (love ? (
-                  <Stamp delay={0.3} color="#b3262c" className="text-[13px]">
-                    <span>Forever</span>
-                    <span className="mt-1 text-[10px] tracking-[0.2em]">& always</span>
-                  </Stamp>
-                ) : (
+              {love
+                ? signed && (
+                    <>
+                      {/* Both front paws come down just under the stamp, like a signature */}
+                      <PawPrint size={30} rotate={-14} className="absolute top-1/2 left-1/2 mt-[25px] -ml-[49px]" />
+                      <Stamp pressed color="#b3262c" className="text-[13px]">
+                        <span>Forever</span>
+                        <span className="mt-1 text-[10px] tracking-[0.2em]">& always</span>
+                      </Stamp>
+                      <PawPrint size={30} rotate={10} className="absolute top-1/2 left-1/2 mt-[17px] ml-[19px]" />
+                    </>
+                  )
+                : marked && (
                   <>
                     <GoldStar className="h-14 w-14" delay={0.3} />
                     <Stamp delay={0.45} className="text-[12px]">
@@ -493,9 +516,9 @@ export function LetterSheet({ letter, index, total, shared, catLabel, next, onCl
                       <span className="mt-1 text-[10px] tracking-[0.2em]">with love</span>
                     </Stamp>
                   </>
-                ))}
+                )}
               {/* …and the cat co-signs with an inky paw print. */}
-              <PawSignature trigger={marked} delay={1250} size={44} />
+              {!love && <PawSignature trigger={marked} delay={1250} size={44} />}
             </motion.div>
 
             <div className="mt-8 flex flex-col gap-3">
@@ -529,7 +552,7 @@ export function LetterSheet({ letter, index, total, shared, catLabel, next, onCl
       </div>
 
       {/* Every time a letter opens, the cat drops by, with a different little scene for each letter. */}
-      <CatVisit seed={index} finale={love} label={catLabel} scrollRef={scroller} onHiding={setHiding} seekRef={seek} />
+      <CatVisit seed={index} finale={love} label={catLabel} scrollRef={scroller} onHiding={setHiding} seekRef={seek} signRef={love ? sign : undefined} />
     </motion.div>
   );
 }

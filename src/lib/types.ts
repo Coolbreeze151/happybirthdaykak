@@ -13,8 +13,6 @@ export type Letter = {
   emblem: EmblemKey;
   /** Two colours: the exercise book's cover, light to deep. */
   palette: [string, string];
-  /** The playful "subject" written on the book's label. */
-  subject: string;
   /** Plain text. Blank lines separate paragraphs. */
   body: string;
   /** Words before the name at the end, e.g. "Love,". Empty for just the name. */
