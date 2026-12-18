@@ -54,6 +54,7 @@ type Props = {
 // bands, a ginger nose and muzzle, green-gold eyes, white toes, red collar tag.
 const FUR = ["#2c2926", "#0f0e0d"] as const;
 const BAND = "#a49e95";
+const BAND_TAN = "#a8875f";
 const EYE = "#c3c766";
 const IRIS = "#7d8a32";
 const PAW = "#ece6dc";
@@ -64,20 +65,54 @@ const TAN = "#d6a874";
 const MUZZLE = "#ead2ae";
 
 /**
- * Tabby markings: short, broken silver-grey swirls, painted across the whole cat
- * so they turn with each part. Each streak breaks off before it reaches the
- * next, like the marbled patches on her coat, never a stripe from side to side.
+ * Classic-tabby markings, as on her coat: brushy silver-grey streaks on
+ * near-black fur, each one curved and tapering to a point at both ends. They
+ * follow a slowly turning flow, so neighbours sweep the same way and curl into
+ * swirls, and none runs from one side to the other. Here and there a patch of
+ * them is warm tan. They are painted across the whole cat, so they turn with
+ * each part.
+ *
+ * The numbers come from a fixed formula, not Math.random, so the server and
+ * the browser draw the same coat.
  */
-const BANDS = Array.from({ length: 30 }, (_, i) => {
-  const y = -64 + i * 11.5;
-  const a = 4 + (i % 4) * 1.5;
-  const l = 12 + (i % 3) * 4;
-  let d = `M-100 ${y}`;
-  for (let k = 0; k < 400 / (2 * l); k++) d += ` q${l / 2} ${-a} ${l} 0 t${l} 0`;
-  const on = 18 + ((i * 7) % 4) * 6;
-  const dash = `${on} ${16 + ((i * 5) % 3) * 8} ${on * 0.7} ${22 + ((i * 3) % 4) * 6}`;
-  return { d, w: 2.4 + (i % 3) * 1.1, o: 0.26 + (i % 3) * 0.06, dash, off: (i * 37) % 90 };
-});
+const noise = (n: number) => {
+  const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+const MARKS = (() => {
+  const out: { d: string; tan: boolean }[] = [];
+  const f = (v: number) => v.toFixed(1);
+  let n = 0;
+  let row = 0;
+  for (let gy = -60; gy < 280; gy += 5, row++) {
+    for (let gx = -60 + (row % 3) * 5; gx < 224; gx += 15) {
+      const cx = gx + (noise(++n) - 0.5) * 8;
+      const cy = gy + (noise(++n) - 0.5) * 4;
+      // Silver bands that wander and curl, with dark fur showing between them
+      const band = Math.sin(cy * 0.085 + 2.4 * Math.sin(cx * 0.033 + 0.6) + 1.4 * Math.cos(cy * 0.021 + cx * 0.012));
+      if (band + (noise(++n) - 0.5) * 0.7 < -0.2) continue;
+      // The flow the fur follows here
+      const turn = 0.75 * Math.sin(cx * 0.034 + 1) + 0.8 * Math.cos(cy * 0.029) + 0.4 * Math.sin((cx + cy) * 0.021);
+      const len = 14 + noise(++n) * 14;
+      const bend = (noise(++n) - 0.5) * 7;
+      const thick = 1.8 + noise(++n) * 2.2;
+      const tan = noise(Math.floor(cx / 58) * 31 + Math.floor(cy / 52) * 17 + 5) > 0.93;
+      const dx = Math.cos(turn);
+      const dy = Math.sin(turn);
+      const x0 = cx - (dx * len) / 2;
+      const y0 = cy - (dy * len) / 2;
+      const x1 = cx + (dx * len) / 2;
+      const y1 = cy + (dy * len) / 2;
+      // Two curves between the same ends, one bowed further out: a tapered streak
+      const ax = cx - dy * (bend + thick);
+      const ay = cy + dx * (bend + thick);
+      const bx = cx - dy * (bend - thick);
+      const by = cy + dx * (bend - thick);
+      out.push({ d: `M${f(x0)} ${f(y0)} Q${f(ax)} ${f(ay)} ${f(x1)} ${f(y1)} Q${f(bx)} ${f(by)} ${f(x0)} ${f(y0)}Z`, tan });
+    }
+  }
+  return out;
+})();
 const pivot = (x: number, y: number) => ({ transformBox: "view-box", originX: `${x}px`, originY: `${y}px` }) as const;
 
 export function Cat({ pose = "sit", className, pettable = true, look = 0, lookUp = false, onPet, label = "Kakak's cat", pace = 1, cheer = 0, kiss = 0, excited = false, swat = 0, swatDir = 1, struggle = 0, reachAngle }: Props) {
@@ -206,9 +241,9 @@ export function Cat({ pose = "sit", className, pettable = true, look = 0, lookUp
         {/* Tabby fur: every url(#fur) fill gets the swirled bands */}
         <pattern id={fur} patternUnits="userSpaceOnUse" x="-60" y="-64" width="280" height="340">
           <rect x="-60" y="-64" width="280" height="340" fill={`url(#${fur}-base)`} />
-          <g fill="none" stroke={BAND} strokeLinecap="round">
-            {BANDS.map((b) => (
-              <path key={b.d} d={b.d} strokeWidth={b.w} opacity={b.o} strokeDasharray={b.dash} strokeDashoffset={b.off} />
+          <g>
+            {MARKS.map((m) => (
+              <path key={m.d} d={m.d} fill={m.tan ? BAND_TAN : BAND} opacity={0.45} />
             ))}
           </g>
         </pattern>
