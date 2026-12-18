@@ -17,6 +17,8 @@ export const haptic = {
   celebrate: () => vibrate([20, 40, 20, 40, 20, 40, 80]),
   /** A rumbling purr: quick, soft pulses. */
   purr: () => vibrate([9, 30, 9, 30, 9, 30, 9, 30, 9, 30, 9, 30, 9, 30, 9]),
+  /** A cat wriggling in her hands: a short, uneven flurry. */
+  wriggle: () => vibrate([6, 30, 10, 25, 6]),
   /** The thunk of a rubber stamp. */
   stamp: () => vibrate([4, 20, 40]),
 };

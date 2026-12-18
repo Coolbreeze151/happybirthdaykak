@@ -477,6 +477,49 @@ class Score {
     lfo.stop(t + 0.52);
   }
 
+  /**
+   * A grumbling "mrrOW!" of protest: lower and rougher than the meow, with a
+   * growl in it. Each one is pitched a little differently so a run of them
+   * sounds like a real, indignant cat.
+   */
+  complain() {
+    if (!this.playing || !this.ctx || this.ctx.state !== "running") return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const k = 0.9 + Math.random() * 0.25;
+    const voice = ctx.createOscillator();
+    voice.type = "sawtooth";
+    voice.frequency.setValueAtTime(330 * k, t);
+    voice.frequency.exponentialRampToValueAtTime(560 * k, t + 0.14);
+    voice.frequency.exponentialRampToValueAtTime(300 * k, t + 0.38);
+    // The growl: a fast, deep flutter in volume.
+    const growl = ctx.createOscillator();
+    growl.frequency.value = 26;
+    const depth = ctx.createGain();
+    depth.gain.value = 0.35;
+    const amp = ctx.createGain();
+    amp.gain.value = 0.65;
+    growl.connect(depth).connect(amp.gain);
+    const mouth = ctx.createBiquadFilter();
+    mouth.type = "bandpass";
+    mouth.Q.value = 2.5;
+    mouth.frequency.setValueAtTime(700, t);
+    mouth.frequency.exponentialRampToValueAtTime(1300, t + 0.15);
+    mouth.frequency.exponentialRampToValueAtTime(600, t + 0.4);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(0.2, t + 0.04);
+    env.gain.setValueAtTime(0.2, t + 0.24);
+    env.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+    voice.connect(amp).connect(mouth).connect(env);
+    env.connect(this.master);
+    env.connect(this.reverb);
+    voice.start(t);
+    growl.start(t);
+    voice.stop(t + 0.45);
+    growl.stop(t + 0.45);
+  }
+
   /** A knife gliding through sponge, then a little sparkle as the slice comes free. */
   slice() {
     if (!this.playing || !this.ctx) return;

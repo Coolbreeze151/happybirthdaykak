@@ -37,7 +37,9 @@ const SWAT_REACH = S * 1.7; // touches this close to a sitting cat get swatted a
  * She can play with it:
  *   - tap or stroke it to purr (petting makes it stay; a tap stops a slow walk)
  *   - drag it upwards to pick it up: it dangles, long and surprised, swinging
- *     as she moves it; let go and it drops, lands on its feet, shakes itself
+ *     as she moves it. It protests in bursts (kicking, wriggling, "mrrow!"),
+ *     sooner if she shakes it, and now and then gives up and hangs limp, "…".
+ *     Let go and it drops, lands on its feet, shakes itself
  *     off, says "hmph!", forgives her with a slow blink, and stalks off
  *   - its eyes follow wherever she touches; touch close to a sitting cat and
  *     it swats at her finger
@@ -128,6 +130,7 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
   const [puffs, setPuffs] = useState<Mark[]>([]);
   const [laserOn, setLaserOn] = useState(false);
   const [swat, setSwat] = useState({ n: 0, dir: 1 });
+  const [struggle, setStruggle] = useState(0);
 
   const holdUntil = useRef(0);
   const interrupt = useRef<(() => void) | null>(null);
@@ -553,8 +556,43 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
       await walkTo(x.get() + S / 2 < W / 2 ? offL : offR);
     };
 
+    // --- Struggling while carried --------------------------------------------
+    // Bursts of protest, about every 1.5-2.2 s; every fourth time it gives up
+    // for a moment and hangs limp. Shaking it brings the next burst on early.
+    const PROTESTS = ["mrrow!", "put me down!", "hmph!", "mrrp?!", "!!"];
+    let dangling = false;
+    let bursts = 0;
+    let lastBurst = 0;
+    let burstTimer: ReturnType<typeof setTimeout> | undefined;
+    let calmTimer: ReturnType<typeof setTimeout> | undefined;
+    const burst = () => {
+      if (!dangling) return;
+      clearTimeout(burstTimer);
+      clearTimeout(calmTimer);
+      lastBurst = performance.now();
+      if (bursts++ % 4 === 3) {
+        setStruggle(0);
+        say("…", 1400);
+      } else {
+        setStruggle(1);
+        say(PROTESTS[Math.floor(Math.random() * PROTESTS.length)], 1000);
+        getScore().complain();
+        haptic.wriggle();
+        calmTimer = setTimeout(() => dangling && setStruggle(0.25), 850);
+      }
+      burstTimer = setTimeout(burst, 1500 + Math.random() * 700);
+    };
+    const stopStruggling = () => {
+      dangling = false;
+      clearTimeout(burstTimer);
+      clearTimeout(calmTimer);
+      setStruggle(0);
+    };
+
     let sway: { stop: () => void } | null = null;
     const move = (px: number, py: number, vx: number) => {
+      // Shaken about: that does it.
+      if (dangling && Math.abs(vx) > 14 && performance.now() - lastBurst > 600) burst();
       x.set(px - S / 2);
       y.set(py - S * 0.2);
       // Swings opposite to the way she moves it, then settles.
@@ -582,8 +620,15 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
         haptic.tap();
         getScore().chirp();
         move(px, py, 0);
+        // A beat of surprise, then the protests start.
+        dangling = true;
+        bursts = 0;
+        setStruggle(0.25);
+        clearTimeout(burstTimer);
+        burstTimer = setTimeout(burst, 750);
       },
       release() {
+        stopStruggling();
         sway?.stop();
         play(dropped);
       },
@@ -817,6 +862,7 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
       document.removeEventListener("touchmove", noScroll);
       document.removeEventListener("contextmenu", noMenu);
       laserEnd();
+      stopStruggling();
       setHidden(false);
       if (seekRef) seekRef.current = null;
       interrupt.current?.();
@@ -1007,6 +1053,7 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
               excited={excited}
               swat={swat.n}
               swatDir={swat.dir}
+              struggle={struggle}
               className="h-full w-full drop-shadow-[0_6px_10px_rgba(43,42,51,0.25)]"
               label={label}
               onPet={() => {

@@ -43,13 +43,15 @@ type Props = {
   swat?: number;
   /** Which way to swat: -1 left, 1 right. */
   swatDir?: number;
+  /** While carried ("dangle"): 0 hangs limp, 1 kicks and wriggles, mouth open in protest. */
+  struggle?: number;
 };
 
 const FUR = ["#3a3842", "#18171d"] as const;
 const EYE = "#f2c14e";
 const pivot = (x: number, y: number) => ({ transformBox: "view-box", originX: `${x}px`, originY: `${y}px` }) as const;
 
-export function Cat({ pose = "sit", className, pettable = true, look = 0, lookUp = false, onPet, label = "Kakak's cat", pace = 1, cheer = 0, kiss = 0, excited = false, swat = 0, swatDir = 1 }: Props) {
+export function Cat({ pose = "sit", className, pettable = true, look = 0, lookUp = false, onPet, label = "Kakak's cat", pace = 1, cheer = 0, kiss = 0, excited = false, swat = 0, swatDir = 1, struggle = 0 }: Props) {
   const uid = useId().replace(/:/g, "");
   const fur = `fur-${uid}`;
   const sheen = `sheen-${uid}`;
@@ -170,62 +172,7 @@ export function Cat({ pose = "sit", className, pettable = true, look = 0, lookUp
       {pose === "walk" ? (
         <Walker fur={fur} sheen={sheen} happy={happy} pace={pace} excited={excited} />
       ) : pose === "dangle" ? (
-        <g>
-          {/* Scooped up by the scruff: one long, surprised cat */}
-          <motion.g animate={{ rotate: [-3, 3] }} transition={{ duration: 0.9, repeat: Infinity, repeatType: "mirror", ease: "easeInOut" }} style={pivot(80, 40)}>
-            {/* Tail, hanging and swinging */}
-            <motion.path
-              d="M80 196 C76 214 88 228 80 246"
-              stroke={`url(#${fur})`}
-              strokeWidth="12"
-              strokeLinecap="round"
-              fill="none"
-              animate={{ rotate: [-16, 16] }}
-              transition={{ duration: 0.7, repeat: Infinity, repeatType: "mirror", ease: "easeInOut" }}
-              style={pivot(80, 196)}
-            />
-            {/* Back legs, dangling */}
-            {[66, 94].map((lx, i) => (
-              <motion.rect
-                key={lx}
-                x={lx - 7}
-                y={176}
-                width={14}
-                height={36}
-                rx={7}
-                fill="#26252c"
-                animate={{ rotate: i ? [-6, 8] : [8, -6] }}
-                transition={{ duration: 0.8, repeat: Infinity, repeatType: "mirror", ease: "easeInOut" }}
-                style={pivot(lx, 178)}
-              />
-            ))}
-            {/* The long body */}
-            <path
-              d="M58 70 C46 104 48 152 58 184 C64 200 96 200 102 184 C112 152 114 104 102 70Z"
-              fill={`url(#${fur})`}
-              stroke="rgb(255 255 255 / 0.12)"
-              strokeWidth="1.5"
-            />
-            <ellipse cx="80" cy="128" rx="18" ry="36" fill={`url(#${sheen})`} />
-            {/* Front paws, limp */}
-            {[62, 98].map((lx, i) => (
-              <motion.rect
-                key={lx}
-                x={lx - 6.5}
-                y={86}
-                width={13}
-                height={44}
-                rx={6.5}
-                fill="#26252c"
-                stroke="rgb(255 255 255 / 0.1)"
-                animate={{ rotate: i ? [3, -5] : [-3, 5] }}
-                transition={{ duration: 0.9, repeat: Infinity, repeatType: "mirror", ease: "easeInOut" }}
-                style={pivot(lx, 88)}
-              />
-            ))}
-            <Head cx={80} cy={50} fur={fur} happy={happy} sleeping={false} eyeDx={eyeDx} eyeDy={eyeDy} twitch={twitch} kissing={kissing} excited />
-          </motion.g>
-        </g>
+        <Dangle fur={fur} sheen={sheen} happy={happy} eyeDx={eyeDx} eyeDy={eyeDy} twitch={twitch} kissing={kissing} struggle={struggle} />
       ) : pose === "peek" ? (
         <g>
           {/* Just the head and front paws, peeking over an edge */}
@@ -417,10 +364,12 @@ type HeadProps = {
   excited?: boolean;
   /** Tongue tip poking out. */
   blep?: boolean;
+  /** Mouth wide open: meowing in protest. */
+  open?: boolean;
 };
 
 /** A wide, round head (big cats have big cheeks), drawn around its centre. */
-function Head({ cx, cy, fur, happy, sleeping, eyeDx, eyeDy, twitch, tilt, kissing, excited, blep }: HeadProps) {
+function Head({ cx, cy, fur, happy, sleeping, eyeDx, eyeDy, twitch, tilt, kissing, excited, blep, open }: HeadProps) {
   const flick = twitch % 2 === 0;
   return (
     // Drawn around (80, 58), then moved into place. The tilt lives on an inner
@@ -481,7 +430,14 @@ function Head({ cx, cy, fur, happy, sleeping, eyeDx, eyeDy, twitch, tilt, kissin
         )}
       </AnimatePresence>
       <path d="M76.5 64 H83.5 L80 67.5Z" fill="#c98a9a" />
-      <path d="M80 67.5 q-3 4 -6.5 1.2 M80 67.5 q3 4 6.5 1.2" stroke="#8a8794" strokeWidth="1.4" strokeLinecap="round" fill="none" />
+      {open ? (
+        <g>
+          <ellipse cx="80" cy="72.5" rx="5" ry="5" fill="#3a1d26" />
+          <ellipse cx="80" cy="75.5" rx="3.2" ry="1.8" fill="#ff8fa8" />
+        </g>
+      ) : (
+        <path d="M80 67.5 q-3 4 -6.5 1.2 M80 67.5 q3 4 6.5 1.2" stroke="#8a8794" strokeWidth="1.4" strokeLinecap="round" fill="none" />
+      )}
       <motion.g key={`w${twitch}`} stroke="#c9c6d2" strokeWidth="1" strokeLinecap="round" opacity="0.55" animate={{ rotate: twitch % 3 === 0 ? [0, -5, 3, 0] : 0 }} transition={{ duration: 0.4 }} style={pivot(80, 66)}>
         <path d="M60 64 L38 61 M60 68 L39 70" />
         <path d="M100 64 L122 61 M100 68 L121 70" />
@@ -645,6 +601,75 @@ function Belly({ fur, sheen, happy, twitch, kissing, excited, eyeDx }: { fur: st
           </g>
         </motion.g>
       </g>
+    </g>
+  );
+}
+
+/**
+ * Scooped up by the scruff: one long cat. Limp, it hangs and sways; struggling,
+ * the back legs bicycle, the front paws flail, the body twists and the tail
+ * lashes, mouth open in protest.
+ */
+function Dangle({ fur, sheen, happy, eyeDx, eyeDy, twitch, kissing, struggle }: { fur: string; sheen: string; happy: boolean; eyeDx: number; eyeDy: number; twitch: number; kissing: boolean; struggle: number }) {
+  const s = Math.max(0, Math.min(1, struggle));
+  const loop = (limp: number, wild: number) => ({ duration: limp + (wild - limp) * s, repeat: Infinity, repeatType: "mirror" as const, ease: "easeInOut" as const });
+  return (
+    <g>
+      <motion.g animate={{ rotate: [-3 - 7 * s, 3 + 7 * s] }} transition={loop(0.9, 0.22)} style={pivot(80, 40)}>
+        {/* Tail: swinging, or lashing */}
+        <motion.path
+          d="M80 196 C76 214 88 228 80 246"
+          stroke={`url(#${fur})`}
+          strokeWidth="12"
+          strokeLinecap="round"
+          fill="none"
+          animate={{ rotate: [-16 - 18 * s, 16 + 18 * s] }}
+          transition={loop(0.7, 0.16)}
+          style={pivot(80, 196)}
+        />
+        {/* Back legs: dangling, or bicycling */}
+        {[66, 94].map((lx, i) => (
+          <motion.rect
+            key={lx}
+            x={lx - 7}
+            y={176}
+            width={14}
+            height={36}
+            rx={7}
+            fill="#26252c"
+            animate={{ rotate: i ? [-6 - 26 * s, 8 + 24 * s] : [8 + 24 * s, -6 - 26 * s] }}
+            transition={loop(0.8, 0.13)}
+            style={pivot(lx, 178)}
+          />
+        ))}
+        {/* The long body, twisting */}
+        <motion.g animate={{ scaleX: [1, 1 - 0.08 * s] }} transition={loop(1.2, 0.18)} style={pivot(80, 130)}>
+          <path
+            d="M58 70 C46 104 48 152 58 184 C64 200 96 200 102 184 C112 152 114 104 102 70Z"
+            fill={`url(#${fur})`}
+            stroke="rgb(255 255 255 / 0.12)"
+            strokeWidth="1.5"
+          />
+          <ellipse cx="80" cy="128" rx="18" ry="36" fill={`url(#${sheen})`} />
+        </motion.g>
+        {/* Front paws: limp, or flailing */}
+        {[62, 98].map((lx, i) => (
+          <motion.rect
+            key={lx}
+            x={lx - 6.5}
+            y={86}
+            width={13}
+            height={44}
+            rx={6.5}
+            fill="#26252c"
+            stroke="rgb(255 255 255 / 0.1)"
+            animate={{ rotate: i ? [3 - 10 * s, -5 - 40 * s] : [-3 + 10 * s, 5 + 40 * s] }}
+            transition={loop(0.9, 0.17)}
+            style={pivot(lx, 88)}
+          />
+        ))}
+        <Head cx={80} cy={50} fur={fur} happy={happy} sleeping={false} eyeDx={eyeDx} eyeDy={eyeDy} twitch={twitch} kissing={kissing} excited open={s > 0.5} />
+      </motion.g>
     </g>
   );
 }
