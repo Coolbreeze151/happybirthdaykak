@@ -15,6 +15,9 @@ const IDLE_MS = 18000; // reading quietly this long brings the cat back for comp
 const LASER_HOLD_MS = 380; // press and hold the paper this long to switch the laser dot on
 const LASER_SLOP = 10; // px a finger may wander during that hold (more is a scroll)
 const SWAT_REACH = S * 1.7; // touches this close to a sitting cat get swatted at
+// Carried, the cat is held round the chest, so her finger never hides its face:
+// this far down the cat's box, which is also the point it swings from.
+const HOLD_AT = 0.62;
 
 /**
  * Each time a letter opens, the cat drops by with a little scene:
@@ -555,7 +558,9 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
       setPose("dangle");
       setStruggle(1);
       rot.set(180);
-      y.set(y.get() + S * 0.36);
+      // Hanging, the head sits 0.45 S down; turned over about HOLD_AT, the
+      // dangling head (0.31 S) lands at 2 * HOLD_AT - 0.31: shift to match.
+      y.set(y.get() + S * (0.45 - (2 * HOLD_AT - 0.31)));
       const drop = ground - y.get();
       const dur = 0.3 + Math.sqrt(Math.max(0, drop) / 2400);
       // The righting reflex: it twists round on the way down, a touch past upright.
@@ -641,7 +646,7 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
       // Shaken about: that does it.
       if (dangling && Math.abs(vx) > 14 && performance.now() - lastBurst > 600) burst();
       x.set(px - S / 2);
-      y.set(py - S * 0.2);
+      y.set(py - S * HOLD_AT);
       // Swings opposite to the way she moves it, then settles.
       sway?.stop();
       sway = animate(rot, clamp(-vx * 1.4, -30, 30), { type: "spring", stiffness: 160, damping: 9 });
@@ -1053,7 +1058,7 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
             width: S,
             height: S,
             originX: 0.5,
-            originY: pose === "dangle" ? 0.2 : flip === "upside" ? 0 : 1,
+            originY: pose === "dangle" ? HOLD_AT : flip === "upside" ? 0 : 1,
           }}
           // Drag upwards to pick the cat up; rubbing side to side is petting.
           onPointerDown={(e) => {

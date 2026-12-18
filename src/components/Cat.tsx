@@ -12,7 +12,7 @@ import { getScore } from "@/lib/score";
  * "loaf" is tucked up asleep (used while guarding the last letter); "walk"
  * is a side-on stroll, facing right, with a trotting gait; "peek" is just
  * the head and front paws, for peeking over an edge; "dangle" is the long,
- * surprised cat you get when you pick one up by the scruff; "groom" sits and
+ * surprised cat you get when you pick one up round the chest; "groom" sits and
  * licks a paw; "belly" flops over, paws in the air (excited: bunny kicks, the
  * classic belly-rub trap). Now and then a sitting cat forgets its tongue
  * out (a "blep"). Tap to pet: the
@@ -118,6 +118,20 @@ export function Cat({ pose = "sit", className, pettable = true, look = 0, lookUp
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setHappy(false), 1800);
   }, [cheer]);
+
+  // A swat, triggered from outside. It shows only right after the bump: a pose
+  // that remounts later (landing, sitting back down) must not replay it.
+  const [seenSwat, setSeenSwat] = useState(swat);
+  const [swatting, setSwatting] = useState(0);
+  if (swat !== seenSwat) {
+    setSeenSwat(swat);
+    setSwatting(swat);
+  }
+  useEffect(() => {
+    if (!swatting) return;
+    const t = setTimeout(() => setSwatting(0), 600);
+    return () => clearTimeout(t);
+  }, [swatting]);
 
   // A slow blink, triggered from outside.
   const [seenKiss, setSeenKiss] = useState(kiss);
@@ -239,9 +253,9 @@ export function Cat({ pose = "sit", className, pettable = true, look = 0, lookUp
             <Head cx={80} cy={58} fur={fur} happy={happy} sleeping={false} eyeDx={eyeDx} eyeDy={eyeDy} twitch={twitch} tilt kissing={kissing} excited={excited} blep={blep && !happy} />
           )}
           {/* A swat: one paw flicks out from the shoulder, past the body, towards her finger */}
-          {pose === "sit" && swat > 0 && (
+          {pose === "sit" && swatting > 0 && (
             <motion.g
-              key={swat}
+              key={swatting}
               initial={{ rotate: 0, opacity: 0 }}
               animate={{ rotate: [0, -105 * swatDir, -85 * swatDir, 0], opacity: [0, 1, 1, 0] }}
               transition={{ duration: 0.55, times: [0, 0.3, 0.7, 1], ease: "easeOut" }}
@@ -606,7 +620,7 @@ function Belly({ fur, sheen, happy, twitch, kissing, excited, eyeDx }: { fur: st
 }
 
 /**
- * Scooped up by the scruff: one long, heavy cat, all the weight sagging into a
+ * Picked up round the chest: one long, heavy cat, all the weight sagging into a
  * big round belly. Limp, it hangs and sways; struggling, the back legs bicycle,
  * the front paws flail, the body twists and the tail lashes, mouth open in
  * protest.
@@ -628,7 +642,7 @@ function Dangle({ fur, sheen, happy, eyeDx, eyeDy, twitch, kissing, struggle }: 
   const twist = useLoop(level, [1, 1, 1], [1, 0.92, 1], [2.4, 0.36], 0.6);
   return (
     <g>
-      <motion.g style={{ ...pivot(80, 40), rotate: sway }}>
+      <motion.g style={{ ...pivot(80, 99), rotate: sway }}>
         {/* Tail: swinging, or lashing */}
         <motion.path
           d="M80 194 C76 212 88 226 80 244"
@@ -639,23 +653,23 @@ function Dangle({ fur, sheen, happy, eyeDx, eyeDy, twitch, kissing, struggle }: 
           style={{ ...pivot(80, 194), rotate: lash }}
         />
         {/* Back legs: dangling, or bicycling (thigh, knee, foot), out of step */}
-        <Limb x={54} y={182} side={-1} len={[14, 16]} w={17} level={level} upper={[[2, 5, 0, 2], [-12, 38, 8, -12]]} lower={[[4, 0, 7, 4], [35, 0, 75, 35]]} dur={[1.6, 0.31]} offset={0.1} />
-        <Limb x={106} y={182} side={1} len={[14, 16]} w={17} level={level} upper={[[3, 0, 5, 3], [30, -10, 14, 30]]} lower={[[0, 6, 3, 0], [10, 70, 0, 10]]} dur={[1.8, 0.35]} offset={0.55} />
+        <Limb x={57} y={182} side={-1} len={[14, 16]} w={17} level={level} upper={[[2, 5, 0, 2], [-12, 38, 8, -12]]} lower={[[4, 0, 7, 4], [35, 0, 75, 35]]} dur={[1.6, 0.31]} offset={0.1} />
+        <Limb x={103} y={182} side={1} len={[14, 16]} w={17} level={level} upper={[[3, 0, 5, 3], [30, -10, 14, 30]]} lower={[[0, 6, 3, 0], [10, 70, 0, 10]]} dur={[1.8, 0.35]} offset={0.55} />
         {/* The heavy body, twisting */}
         <motion.g style={{ ...pivot(80, 150), scaleX: twist }}>
           <path
-            d="M62 70 C42 96 14 132 18 164 C22 196 52 200 80 200 C108 200 138 196 142 164 C146 132 118 96 98 70Z"
+            d="M63 70 C45 96 20 132 24 164 C28 196 54 200 80 200 C106 200 132 196 136 164 C140 132 115 96 97 70Z"
             fill={`url(#${fur})`}
             stroke="rgb(255 255 255 / 0.12)"
             strokeWidth="1.5"
           />
-          <ellipse cx="80" cy="150" rx="40" ry="34" fill={`url(#${sheen})`} />
+          <ellipse cx="80" cy="150" rx="36" ry="33" fill={`url(#${sheen})`} />
           {/* The belly fluff, hanging heavy */}
           <path d="M58 184 l4 -6 4 6 4 -6 4 6 4 -6 4 6 4 -6 4 6 4 -6 4 6" stroke="rgb(255 255 255 / 0.09)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
         </motion.g>
         {/* Front legs: hanging, or flailing and swiping (upper arm, elbow, paw), out of step */}
-        <Limb x={50} y={92} side={-1} len={[20, 18]} w={15} level={level} upper={[[3, 6, 1, 3], [18, 80, 40, 18]]} lower={[[0, 4, -2, 0], [-10, -65, 15, -10]]} dur={[1.4, 0.43]} offset={0.3} />
-        <Limb x={110} y={92} side={1} len={[20, 18]} w={15} level={level} upper={[[2, 0, 5, 2], [60, 15, 85, 60]]} lower={[[2, -2, 4, 2], [-55, 10, -30, -55]]} dur={[1.5, 0.37]} offset={0.8} />
+        <Limb x={53} y={92} side={-1} len={[20, 18]} w={15} level={level} upper={[[3, 6, 1, 3], [18, 80, 40, 18]]} lower={[[0, 4, -2, 0], [-10, -65, 15, -10]]} dur={[1.4, 0.43]} offset={0.3} />
+        <Limb x={107} y={92} side={1} len={[20, 18]} w={15} level={level} upper={[[2, 0, 5, 2], [60, 15, 85, 60]]} lower={[[2, -2, 4, 2], [-55, 10, -30, -55]]} dur={[1.5, 0.37]} offset={0.8} />
         <Head cx={80} cy={50} fur={fur} happy={happy} sleeping={false} eyeDx={eyeDx} eyeDy={eyeDy} twitch={twitch} kissing={kissing} excited open={target > 0.5} />
       </motion.g>
     </g>
