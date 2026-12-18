@@ -61,7 +61,7 @@ export function Gate({ onUnlock }: { onUnlock: (card: CardData, answer: Answer) 
   return (
     <motion.main
       className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col px-6 pt-[calc(var(--safe-top)+clamp(12px,2.5dvh,40px))] pb-[calc(var(--safe-bottom)+clamp(12px,2.5dvh,28px))]"
-      exit={{ opacity: 0, scale: 1.04, filter: "blur(8px)" }}
+      exit={{ opacity: 0, scale: 0.97, filter: "blur(8px)" }}
       transition={{ duration: 0.6 }}
     >
       <motion.div

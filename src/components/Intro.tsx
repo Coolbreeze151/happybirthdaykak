@@ -53,10 +53,13 @@ export function Intro({ card, onContinue }: Props) {
   const catLabel = card.catName ?? "Your cat";
 
   // Sizes and gaps scale with the screen height so everything, button
-  // included, fits on one screen without scrolling.
+  // included, fits on one screen without scrolling. overflow-clip: the cat
+  // slides in from off the right edge and the note and button rise up from
+  // below; without it, those moments make the page bigger than the phone, so
+  // the browser zooms out and the page can scroll.
   return (
     <motion.main
-      className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col px-6 pt-[calc(var(--safe-top)+clamp(20px,5.5dvh,56px))] pb-[calc(var(--safe-bottom)+clamp(16px,3.5dvh,28px))]"
+      className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col overflow-clip px-6 pt-[calc(var(--safe-top)+clamp(20px,5.5dvh,56px))] pb-[calc(var(--safe-bottom)+clamp(16px,3.5dvh,28px))]"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, y: -30, filter: "blur(6px)" }}

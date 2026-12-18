@@ -361,7 +361,7 @@ function WelcomeBack({ onOpen }: { onOpen: () => Promise<void> }) {
       className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center px-6 pb-[calc(var(--safe-bottom)+28px)] text-center"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0, scale: 1.05, filter: "blur(6px)" }}
+      exit={{ opacity: 0, scale: 0.97, filter: "blur(6px)" }}
       transition={{ duration: 0.5 }}
     >
       <motion.div
