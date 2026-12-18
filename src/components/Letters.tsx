@@ -9,6 +9,7 @@ import { Cat } from "./Cat";
 import { CatVisit } from "./CatVisit";
 import { Emblem } from "./Emblems";
 import { GoldStar, RedTick, Stamp } from "./Marks";
+import { PawSignature } from "./PawSignature";
 
 const spring = { type: "spring", stiffness: 260, damping: 30 } as const;
 
@@ -35,7 +36,7 @@ export function LetterGrid({ letters, read, openId, nickname, catName, onOpen }:
       exit={{ opacity: 0 }}
     >
       <motion.header initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-        <p className="text-[12px] font-semibold tracking-[0.3em] text-paper-muted uppercase">Meja Cikgu · {nickname}’s desk</p>
+        <p className="text-[12px] font-semibold tracking-[0.3em] text-paper-muted uppercase">{nickname}’s desk</p>
         <h2 className="font-display mt-3 text-[40px] leading-[1.02] tracking-[-0.02em]">
           Letters from
           <br />
@@ -455,7 +456,7 @@ export function LetterSheet({ letter, index, total, shared, catLabel, next, onCl
               className="font-hand text-right text-[32px] leading-[64px] font-bold"
               style={{ color: love ? "#b3262c" : deep }}
             >
-              {love ? "With all my love," : "Love,"} {letter.from}
+              {[letter.signoff ?? (love ? "With all my love," : "Love,"), letter.from].filter(Boolean).join(" ")}
             </motion.p>
 
             {/* When she reaches the end, it gets "marked": a gold star or, for the last letter, a kiss of wax. */}
@@ -487,6 +488,8 @@ export function LetterSheet({ letter, index, total, shared, catLabel, next, onCl
                     </Stamp>
                   </>
                 ))}
+              {/* …and the cat co-signs with an inky paw print. */}
+              <PawSignature trigger={marked} delay={1250} size={44} />
             </motion.div>
 
             <div className="mt-8 flex flex-col gap-3">
@@ -517,7 +520,7 @@ export function LetterSheet({ letter, index, total, shared, catLabel, next, onCl
       </div>
 
       {/* Every time a letter opens, the cat drops by, with a different little scene for each letter. */}
-      <CatVisit seed={index} finale={love} label={catLabel} />
+      <CatVisit seed={index} finale={love} label={catLabel} scrollRef={scroller} />
     </motion.div>
   );
 }

@@ -1,37 +1,76 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { animate, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue, type ValueAnimationTransition } from "motion/react";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue, type ValueAnimationTransition } from "motion/react";
+import { haptic } from "@/lib/haptics";
+import { getScore } from "@/lib/score";
 import { Cat, type Pose } from "./Cat";
 
-const S = 104; // cat size, px
+const S = 116; // cat size, px
 const SPEED = 120; // walking speed, px per second
+const VISITS_KEY = "kak-cat-visits-v1";
+const TIP_KEY = "kak-cat-tip-v1";
+const IDLE_MS = 18000; // reading quietly this long brings the cat back for company
 
 /**
- * Each time a letter opens, the cat drops by, and every letter gets its own
- * little scene:
+ * Each time a letter opens, the cat drops by with a little scene:
  *
- *   stroll  walks across, sits to look at her, walks off
- *   peek    pops up over the bottom edge, looks around, ducks away
- *   yarn    chases a ball of yarn in, bats it, chases it off
- *   hang    peeks down from the top, upside down
- *   nap     wanders in, curls up for a snooze, then moves on
- *   pounce  watches a butterfly, wiggles, and leaps after it
- *   love    (the last letter) sits with happy eyes as hearts float up
+ *   stroll   walks in, plops down, gives her a slow blink, wanders off
+ *   peek     pops up over the bottom edge, "?", looks around, ducks away
+ *   yarn     chases a ball of yarn in, sits, "!", swats it and gives chase
+ *   hang     dangles upside down from the top of the page, "mrrp?"
+ *   nap      curls up for a snooze, stretches, carries on
+ *   pounce   spots a butterfly, "!", wiggles, and leaps after it
+ *   zoomies  a mad dash back and forth, skidding at each end
+ *   love     (the last letter) sits with her as hearts float up
  *
- * Every visit lasts a few seconds and keeps clear of the text. Tapping the
- * cat always makes it purr; while it's sitting, peeking or napping, a tap
- * also makes it stay longer, and on a slow walk it stops to sit with her.
+ * Re-opening a letter brings a different scene, so re-reading never repeats.
+ *
+ * She can play with it:
+ *   - tap or stroke it to purr (petting makes it stay; a tap stops a slow walk)
+ *   - drag it upwards to pick it up: it dangles, long and surprised, swinging
+ *     as she moves it; let go and it drops, lands on its feet, shakes itself
+ *     off, says "hmph!", forgives her with a slow blink, and stalks off
+ *   - its eyes follow wherever she touches
+ * And if she reads quietly for a while, it sneaks back to curl up beside her,
+ * startling awake when she scrolls or touches the screen.
  */
-type Mode = "stroll" | "peek" | "yarn" | "hang" | "nap" | "pounce" | "love";
-const MODES: Mode[] = ["stroll", "peek", "yarn", "hang", "nap", "pounce"];
+type Mode = "stroll" | "peek" | "yarn" | "hang" | "nap" | "pounce" | "zoomies" | "love";
+const POOL: Mode[] = ["stroll", "peek", "yarn", "hang", "nap", "pounce", "zoomies"];
 
 type Flip = "none" | "mirror" | "upside";
 type Prop = "yarn" | "butterfly" | null;
+type Mark = { id: number; x: number; y: number; r: number };
+type Run = { dead: boolean; stop: () => void };
 
 class Cancelled extends Error {}
 
-export function CatVisit({ seed, finale, label }: { seed: number; finale: boolean; label: string }) {
+function nextVisit(seed: number): number {
+  try {
+    const all = JSON.parse(localStorage.getItem(VISITS_KEY) ?? "{}") as Record<string, number>;
+    const n = all[seed] ?? 0;
+    all[seed] = n + 1;
+    localStorage.setItem(VISITS_KEY, JSON.stringify(all));
+    return n;
+  } catch {
+    return 0;
+  }
+}
+
+/** True exactly once, ever: the first time the cat can hint that it can be picked up. */
+function takeTip(): boolean {
+  try {
+    if (localStorage.getItem(TIP_KEY)) return false;
+    localStorage.setItem(TIP_KEY, "1");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+type Api = { grab: (px: number, py: number) => void; move: (px: number, py: number, vx: number) => void; release: () => void };
+
+export function CatVisit({ seed, finale, label, scrollRef }: { seed: number; finale: boolean; label: string; scrollRef?: RefObject<HTMLElement | null> }) {
   const reduce = useReducedMotion();
   const stage = useRef<HTMLDivElement>(null);
   const safeTop = useRef<HTMLDivElement>(null);
@@ -53,168 +92,272 @@ export function CatVisit({ seed, finale, label }: { seed: number; finale: boolea
   const [lookUp, setLookUp] = useState(false);
   const [pace, setPace] = useState(1);
   const [cheer, setCheer] = useState(0);
+  const [kiss, setKiss] = useState(0);
+  const [excited, setExcited] = useState(false);
   const [prop, setProp] = useState<Prop>(null);
+  const [emote, setEmote] = useState<{ id: number; text: string } | null>(null);
+  const [prints, setPrints] = useState<Mark[]>([]);
+  const [puffs, setPuffs] = useState<Mark[]>([]);
 
   const holdUntil = useRef(0);
   const interrupt = useRef<(() => void) | null>(null);
+  const api = useRef<Api | null>(null);
+  const press = useRef<{ x: number; y: number; lx: number; lt: number; lifted: boolean } | null>(null);
+  const live = useRef({ visible: false, pose: "walk" as Pose, flip: "none" as Flip });
+  useEffect(() => {
+    live.current = { visible, pose, flip };
+  });
 
   useEffect(() => {
     if (reduce) return;
-    const mode: Mode = finale ? "love" : MODES[seed % MODES.length];
-    let cancelled = false;
-    const running: { stop: () => void }[] = [];
+    const visit = nextVisit(seed);
+    const mode: Mode = finale && visit === 0 ? "love" : POOL[(seed + visit) % POOL.length];
+    let disposed = false;
+    let current: Run = { dead: true, stop: () => {} };
+    let busy = true;
+    let tipPending = true;
 
     const W = stage.current!.clientWidth;
     const top = safeTop.current!.offsetHeight;
     const H = stage.current!.clientHeight - safeBottom.current!.offsetHeight;
     const ground = H - S - 4;
+    const feet = ground + S * 0.95;
     const offL = -S - 30;
     const offR = W + 30;
+    const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
-    // --- Building blocks ---------------------------------------------------
-    const alive = () => {
-      if (cancelled) throw new Cancelled();
+    // Paw prints: one every stride while walking along the bottom.
+    let walking = false;
+    let lastPrint = 0;
+    let stride = 0;
+    const stopPrints = x.on("change", (v) => {
+      if (!walking || Math.abs(v - lastPrint) < 30) return;
+      const dir = v > lastPrint ? 1 : -1;
+      lastPrint = v;
+      stride++;
+      const px = v + S / 2 - dir * S * 0.18;
+      if (px < -20 || px > W + 20) return;
+      const id = performance.now() + Math.random();
+      setPrints((p) => [...p.slice(-15), { id, x: px, y: feet + (stride % 2 ? -5 : 3), r: dir > 0 ? 90 : -90 }]);
+    });
+
+    const say = (text: string, ms = 1300) => {
+      const id = performance.now();
+      setEmote({ id, text });
+      setTimeout(() => setEmote((e) => (e?.id === id ? null : e)), ms);
     };
-    const wait = async (ms: number) => {
-      await new Promise((r) => setTimeout(r, ms));
-      alive();
+    const puff = (px: number) => {
+      const id = performance.now() + Math.random();
+      setPuffs((p) => [...p.slice(-4), { id, x: px, y: feet - 4, r: 0 }]);
     };
-    const go = async (mv: MotionValue<number>, to: number | number[], opts: ValueAnimationTransition<number>) => {
-      const c = animate(mv, to as number, opts);
-      running.push(c);
-      await c;
-      alive();
-    };
-    /** Stay put for a while; petting adds time. */
-    const hold = async (ms: number) => {
-      holdUntil.current = Date.now() + ms;
-      while (Date.now() < holdUntil.current) await wait(120);
-    };
-    /** Walk (or trot) to x. A gentle walk can be interrupted by a tap: she sits for a cuddle, then carries on. */
-    const walkTo = async (tx: number, speed = 1, interruptible = true): Promise<void> => {
-      setPose("walk");
-      setPace(speed);
-      setFlip(tx < x.get() ? "mirror" : "none");
-      const c = animate(x, tx, { duration: Math.abs(tx - x.get()) / (SPEED * speed), ease: "linear" });
-      running.push(c);
-      const tapped = interruptible ? new Promise<"tap">((r) => (interrupt.current = () => r("tap"))) : new Promise<never>(() => {});
-      const how = await Promise.race([c.then(() => "arrived" as const), tapped]);
-      interrupt.current = null;
-      c.stop();
-      alive();
-      if (how === "tap") {
+
+    // --- Building blocks, bound to one run so a scene can be cut short cleanly ---
+    const kit = (run: Run) => {
+      const running: { stop: () => void }[] = [];
+      run.stop = () => running.forEach((c) => c.stop());
+      const alive = () => {
+        if (disposed || run.dead) throw new Cancelled();
+      };
+      const wait = async (ms: number) => {
+        await new Promise((r) => setTimeout(r, ms));
+        alive();
+      };
+      const go = async (mv: MotionValue<number>, to: number | number[], opts: ValueAnimationTransition<number>) => {
+        const c = animate(mv, to as number, opts);
+        running.push(c);
+        await c;
+        alive();
+      };
+      /** Stay put for a while; petting adds time. */
+      const hold = async (ms: number) => {
+        holdUntil.current = Date.now() + ms;
+        while (Date.now() < holdUntil.current) await wait(120);
+      };
+      /** Sitting down with a little weight to it: a squash, a settle, a puff of dust. */
+      const plop = async (lookAt = 0) => {
         setPose("sit");
-        setLook(0);
-        await hold(2400);
-        return walkTo(tx, speed, interruptible);
-      }
+        setFlip("none");
+        setLook(lookAt);
+        puff(x.get() + S / 2);
+        await go(squash, [1, 0.88, 1.04, 1], { duration: 0.42, ease: "easeOut" });
+        // The very first time she sees it sit, it lets her know it can be picked up.
+        if (tipPending) {
+          tipPending = false;
+          if (takeTip()) setTimeout(() => !run.dead && say("psst… lift me ↑", 2600), 1900);
+        }
+      };
+      /** Walk (or trot) to x, easing in and out. A gentle walk can be interrupted by a tap: she sits for a cuddle, then carries on. */
+      const walkTo = async (tx: number, speed = 1, interruptible = true): Promise<void> => {
+        setPose("walk");
+        setPace(speed);
+        setFlip(tx < x.get() ? "mirror" : "none");
+        lastPrint = x.get();
+        walking = true;
+        const c = animate(x, tx, { duration: Math.abs(tx - x.get()) / (SPEED * speed), ease: [0.3, 0.05, 0.6, 1] });
+        running.push(c);
+        const tapped = interruptible ? new Promise<"tap">((r) => (interrupt.current = () => r("tap"))) : new Promise<never>(() => {});
+        const how = await Promise.race([c.then(() => "arrived" as const), tapped]);
+        interrupt.current = null;
+        walking = false;
+        c.stop();
+        alive();
+        if (how === "tap") {
+          await plop();
+          setKiss((k) => k + 1);
+          await hold(2400);
+          return walkTo(tx, speed, interruptible);
+        }
+      };
+      const skid = async () => {
+        puff(x.get() + S / 2);
+        await go(squash, [1, 0.84, 1.06, 1], { duration: 0.36, ease: "easeOut" });
+      };
+      const arrive = () => {
+        setVisible(true);
+        getScore().chirp();
+      };
+      return { wait, go, hold, plop, walkTo, skid, arrive, alive };
     };
-    const sit = (lookAt = 0) => {
-      setPose("sit");
-      setFlip("none");
-      setLook(lookAt);
-    };
-    const show = () => setVisible(true);
+    type Kit = ReturnType<typeof kit>;
 
-    // --- The scenes ------------------------------------------------------------
-    const scenes: Record<Mode, () => Promise<void>> = {
-      async stroll() {
+    /** Start a scene, cutting short whatever the cat was doing. */
+    const play = (scene: (k: Kit) => Promise<void>) => {
+      current.dead = true;
+      current.stop();
+      interrupt.current = null;
+      walking = false;
+      const run: Run = { dead: false, stop: () => {} };
+      current = run;
+      busy = true;
+      (async () => {
+        try {
+          await scene(kit(run));
+          if (current === run) {
+            setVisible(false);
+            setProp(null);
+            setExcited(false);
+          }
+        } catch (e) {
+          if (!(e instanceof Cancelled)) throw e;
+        } finally {
+          if (current === run) busy = false;
+        }
+      })();
+    };
+
+    // --- The scenes --------------------------------------------------------------
+    const scenes: Record<Mode, (k: Kit) => Promise<void>> = {
+      async stroll({ walkTo, plop, wait, hold, arrive }) {
         x.set(offL);
         y.set(ground);
-        show();
+        arrive();
         await walkTo(W * 0.5 - S / 2);
-        sit();
+        await plop();
+        await wait(500);
+        setKiss((k) => k + 1);
+        say("♥", 1500);
         await hold(2600);
         await walkTo(offR);
       },
 
-      async peek() {
+      async peek({ go, hold, arrive }) {
         setPose("peek");
         x.set(W * 0.64 - S / 2);
         y.set(H + 8);
-        show();
-        await go(y, H - S * 0.9, { type: "spring", stiffness: 260, damping: 17 });
+        arrive();
+        await go(y, H - S * 0.9, { type: "spring", stiffness: 260, damping: 16 });
+        say("?", 1100);
         setLook(-0.9);
         await hold(900);
         setLook(0.9);
         await hold(900);
         setLook(0);
-        await hold(1500);
+        setKiss((k) => k + 1);
+        await hold(1700);
         await go(y, H + 8, { duration: 0.3, ease: "easeIn" });
       },
 
-      async yarn() {
-        const rest = W * 0.34;
+      async yarn({ go, wait, walkTo, plop, hold, arrive }) {
+        const rest = W * 0.32;
         x.set(offR + 120);
         y.set(ground);
         propX.set(offR);
         propY.set(H - 34);
         setProp("yarn");
-        show();
+        setExcited(true);
+        arrive();
         const ball = go(propX, rest, { duration: 1.3, ease: [0.2, 0.7, 0.3, 1] });
         await wait(350);
-        await walkTo(rest + 22, 2, false);
+        await walkTo(rest + 26, 2, false);
         await ball;
-        sit(-0.9);
+        await plop(-0.9);
+        say("♪", 1100);
         await hold(1300);
+        say("!", 700);
+        await wait(350);
         // A swat: the ball hops and rolls away, and she's off after it.
-        setFlip("mirror");
-        void go(propY, [H - 34, H - 58, H - 34], { duration: 0.45, ease: "easeOut" });
+        void go(propY, [H - 34, H - 62, H - 34], { duration: 0.45, ease: "easeOut" });
         void go(propX, offL - 60, { duration: 1.2, ease: [0.3, 0.6, 0.4, 1] });
-        await wait(250);
-        await walkTo(offL - 20, 2.3, false);
+        await wait(220);
+        await walkTo(offL - 20, 2.4, false);
       },
 
-      async hang() {
+      async hang({ go, hold, arrive }) {
         setPose("peek");
         setFlip("upside");
         x.set(W / 2 - S / 2);
         y.set(-S - 10);
-        show();
+        arrive();
         // Paws hook over the top edge; the rest dangles into view.
         await go(y, top - S * 0.08, { type: "spring", stiffness: 170, damping: 12 });
+        say("mrrp?", 1400);
         void go(rot, [0, 7, -6, 4, -2, 0], { duration: 2.8, ease: "easeInOut" });
         setLook(0.8);
         await hold(1000);
         setLook(-0.8);
         await hold(1000);
         setLook(0);
-        await hold(1400);
+        setKiss((k) => k + 1);
+        await hold(1500);
         await go(y, -S - 10, { duration: 0.35, ease: "easeIn" });
       },
 
-      async nap() {
+      async nap({ walkTo, plop, wait, hold, go, arrive }) {
         x.set(offR);
         y.set(ground);
-        show();
+        arrive();
         await walkTo(W * 0.52 - S / 2);
-        setFlip("none");
+        await plop();
+        await wait(350);
         setPose("loaf");
         await hold(3800);
         // A big stretch, then on her way.
-        sit();
-        await go(squash, [1, 1.08, 0.94, 1], { duration: 0.7, ease: "easeInOut" });
-        await wait(250);
+        setPose("sit");
+        await go(squash, [1, 1.1, 0.92, 1], { duration: 0.8, ease: "easeInOut" });
+        say("♪", 900);
+        await wait(300);
         await walkTo(offL);
       },
 
-      async pounce() {
-        const spot = W * 0.1;
+      async pounce({ walkTo, plop, go, hold, arrive }) {
+        const spot = W * 0.08;
         x.set(offL);
         y.set(ground);
-        show();
+        arrive();
         await walkTo(spot);
-        sit(0.9);
-        // A butterfly drifts in towards her…
+        await plop(0.9);
+        // A butterfly drifts in…
         propX.set(W + 20);
         propY.set(H - S * 2.3);
         setProp("butterfly");
         setLookUp(true);
+        setExcited(true);
         void go(propY, [H - S * 2.3, H - S * 1.9, H - S * 2.4, H - S * 2.0, H - S * 2.2], { duration: 2.2, ease: "easeInOut" });
         await go(propX, spot + S * 1.3, { duration: 2.2, ease: [0.2, 0.6, 0.3, 1] });
+        say("!", 900);
         await hold(500);
         // …a wiggle…
-        await go(squash, [1, 0.9, 1, 0.9, 1, 0.86], { duration: 0.75, ease: "easeInOut" });
+        await go(squash, [1, 0.9, 1, 0.9, 1, 0.84], { duration: 0.75, ease: "easeInOut" });
         // …and it flutters off with the cat leaping after it.
         void go(propX, W + 60, { duration: 1.3, ease: "easeIn" });
         void go(propY, H * 0.2, { duration: 1.3, ease: "easeOut" });
@@ -229,48 +372,202 @@ export function CatVisit({ seed, finale, label }: { seed: number; finale: boolea
         await go(x, offR + 40, { duration: 0.95, ease: "easeIn" });
       },
 
-      async love() {
+      async zoomies({ walkTo, skid, wait, plop, hold, arrive }) {
+        x.set(offR);
+        y.set(ground);
+        setExcited(true);
+        arrive();
+        say("!!", 900);
+        await walkTo(W * 0.06, 3.4, false);
+        await skid();
+        await wait(160);
+        await walkTo(W * 0.94 - S, 3.4, false);
+        await skid();
+        setExcited(false);
+        await plop(-0.6);
+        say("♪", 1000);
+        await hold(1400);
+        await walkTo(offL, 3.2, false);
+      },
+
+      async love({ walkTo, plop, wait, hold, arrive }) {
         x.set(offL);
         y.set(ground);
-        show();
+        arrive();
         await walkTo(W * 0.5 - S / 2);
-        sit();
+        await plop();
         await wait(400);
         for (let i = 0; i < 3; i++) {
           setCheer((c) => c + 1);
           await wait(650);
         }
-        await hold(1400);
+        setKiss((k) => k + 1);
+        await hold(1600);
         setPose("loaf");
-        await hold(2200);
-        sit();
+        await hold(2400);
+        setPose("sit");
         await wait(400);
         await walkTo(offR);
       },
     };
 
-    (async () => {
-      try {
-        // Let the letter finish opening first.
-        await wait(1100);
-        await scenes[mode]();
-        setVisible(false);
+    // --- Picked up, and dropped ------------------------------------------------
+    /** Lands on its feet, shakes off the indignity, forgives her, and stalks off. */
+    const dropped = async ({ go, plop, hold, walkTo }: Kit) => {
+      const tx = clamp(x.get(), 6, W - S - 6);
+      void go(x, tx, { duration: 0.25, ease: "easeOut" });
+      void go(rot, 0, { type: "spring", stiffness: 220, damping: 12 });
+      const fall = ground - y.get();
+      // Falls with gravity: the further it drops, the faster it lands.
+      await go(y, ground, fall > 0 ? { duration: 0.16 + Math.sqrt(fall / 2600), ease: [0.55, 0, 1, 0.45] } : { duration: 0.2 });
+      setExcited(false);
+      haptic.stamp();
+      getScore().stamp();
+      await plop();
+      await go(rot, [0, -10, 10, -8, 8, -4, 0], { duration: 0.6, ease: "easeInOut" });
+      say("hmph!", 1400);
+      await hold(1700);
+      setKiss((k) => k + 1);
+      await hold(1100);
+      await walkTo(x.get() + S / 2 < W / 2 ? offL : offR);
+    };
+
+    let sway: { stop: () => void } | null = null;
+    const move = (px: number, py: number, vx: number) => {
+      x.set(px - S / 2);
+      y.set(py - S * 0.2);
+      // Swings opposite to the way she moves it, then settles.
+      sway?.stop();
+      sway = animate(rot, clamp(-vx * 1.4, -30, 30), { type: "spring", stiffness: 160, damping: 9 });
+    };
+    api.current = {
+      move,
+      grab(px, py) {
+        current.dead = true;
+        current.stop();
+        interrupt.current = null;
+        walking = false;
+        busy = true;
+        napping = false;
+        setVisible(true);
         setProp(null);
-      } catch (e) {
-        if (!(e instanceof Cancelled)) throw e;
+        setFlip("none");
+        setPose("dangle");
+        setExcited(true);
+        setLookUp(false);
+        setLook(0);
+        squash.set(1);
+        say("!?", 900);
+        haptic.tap();
+        getScore().chirp();
+        move(px, py, 0);
+      },
+      release() {
+        sway?.stop();
+        play(dropped);
+      },
+    };
+
+    // --- Company while she reads ---------------------------------------------
+    let lastActive = Date.now();
+    let napping = false;
+    let wake: (() => void) | null = null;
+    let companyDone = false;
+    const company = async ({ walkTo, plop, wait, alive }: Kit) => {
+      x.set(offL);
+      y.set(ground);
+      setVisible(true); // sneaks in quietly: no chirp
+      await walkTo(W * 0.03, 0.8, false);
+      await plop(0.4);
+      await wait(400);
+      setPose("loaf");
+      napping = true;
+      await new Promise<void>((r) => (wake = r));
+      alive();
+      napping = false;
+      wake = null;
+      // Startled awake.
+      setExcited(true);
+      setPose("sit");
+      say("!", 800);
+      await wait(600);
+      setExcited(false);
+      await walkTo(offL, 1.6, false);
+    };
+    const activity = () => {
+      lastActive = Date.now();
+      if (napping) wake?.();
+    };
+    const scroller = scrollRef?.current;
+    scroller?.addEventListener("scroll", activity, { passive: true });
+    window.addEventListener("pointerdown", activity, true);
+    const idle = setInterval(() => {
+      if (!busy && !companyDone && Date.now() - lastActive > IDLE_MS) {
+        companyDone = true;
+        play(company);
       }
-    })();
+    }, 1500);
+
+    // Let the letter finish opening first, then the scene for this visit.
+    const start = setTimeout(() => {
+      if (!disposed) play(scenes[mode]);
+    }, 1100);
 
     return () => {
-      cancelled = true;
-      running.forEach((c) => c.stop());
+      disposed = true;
+      current.dead = true;
+      current.stop();
+      sway?.stop();
+      stopPrints();
+      clearTimeout(start);
+      clearInterval(idle);
+      scroller?.removeEventListener("scroll", activity);
+      window.removeEventListener("pointerdown", activity, true);
       interrupt.current?.();
+      api.current = null;
     };
-  }, [seed, finale, reduce, x, y, rot, squash, propX, propY]);
+  }, [seed, finale, reduce, scrollRef, x, y, rot, squash, propX, propY]);
+
+  // --- Eyes follow her touch --------------------------------------------------
+  useEffect(() => {
+    if (reduce) return;
+    let reset: ReturnType<typeof setTimeout>;
+    const onTouch = (e: PointerEvent) => {
+      const { visible: v, pose: p, flip: f } = live.current;
+      if (!v || p === "walk" || p === "dangle") return;
+      const cx = x.get() + S / 2;
+      const dx = Math.max(-1, Math.min(1, (e.clientX - cx) / 140));
+      setLook(dx);
+      setLookUp(f !== "upside" && e.clientY < y.get() + S * 0.3);
+      clearTimeout(reset);
+      reset = setTimeout(() => {
+        setLook(0);
+        setLookUp(false);
+      }, 1600);
+    };
+    window.addEventListener("pointerdown", onTouch, true);
+    return () => {
+      clearTimeout(reset);
+      window.removeEventListener("pointerdown", onTouch, true);
+    };
+  }, [reduce, x, y]);
 
   if (reduce) return null;
 
   const inner = flip === "mirror" ? "scaleX(-1)" : flip === "upside" ? "rotate(180deg)" : undefined;
+  // Where the speech bubble sits, relative to the cat's head in each pose.
+  const bubble =
+    flip === "upside"
+      ? { top: S * 0.9, left: S / 2 }
+      : pose === "walk"
+        ? { top: S * 0.1, left: S / 2 + (flip === "mirror" ? -1 : 1) * S * 0.34 }
+        : pose === "peek"
+          ? { top: S * 0.14, left: S / 2 }
+          : pose === "loaf"
+            ? { top: S * 0.36, left: S * 0.38 }
+            : pose === "dangle"
+              ? { top: S * 0.02, left: S * 0.95 }
+              : { top: -S * 0.02, left: S / 2 };
 
   return (
     <motion.div
@@ -280,6 +577,45 @@ export function CatVisit({ seed, finale, label }: { seed: number; finale: boolea
     >
       <div ref={safeTop} className="invisible absolute h-[var(--safe-top)]" />
       <div ref={safeBottom} className="invisible absolute h-[var(--safe-bottom)]" />
+
+      {/* Paw prints fading on the paper */}
+      {prints.map((p) => (
+        <motion.svg
+          key={p.id}
+          viewBox="0 0 20 20"
+          className="absolute top-0 left-0 h-[15px] w-[15px]"
+          style={{ x: p.x - 7, y: p.y - 7, rotate: p.r }}
+          initial={{ opacity: 0.42, scale: 0.8 }}
+          animate={{ opacity: 0, scale: 1 }}
+          transition={{ duration: 2.6, ease: "easeIn" }}
+          onAnimationComplete={() => setPrints((ps) => ps.filter((x) => x.id !== p.id))}
+          aria-hidden
+        >
+          <g fill="#2b2a33">
+            <ellipse cx="10" cy="13" rx="5" ry="4.2" />
+            <circle cx="4.2" cy="7.5" r="2" />
+            <circle cx="8" cy="4.6" r="2" />
+            <circle cx="12" cy="4.6" r="2" />
+            <circle cx="15.8" cy="7.5" r="2" />
+          </g>
+        </motion.svg>
+      ))}
+
+      {/* Dust puffs when she plops down, lands or skids */}
+      {puffs.map((p) => (
+        <div key={p.id} className="absolute top-0 left-0" style={{ transform: `translate(${p.x}px, ${p.y}px)` }} aria-hidden>
+          {[-1, 0, 1].map((d) => (
+            <motion.span
+              key={d}
+              className="absolute block size-3 rounded-full bg-[#b9b0a3]"
+              initial={{ opacity: 0.55, x: -6, y: -6, scale: 0.6 }}
+              animate={{ opacity: 0, x: -6 + d * 26, y: -6 - 8 - Math.abs(d) * 2, scale: 1.8 }}
+              transition={{ duration: 0.55, ease: "easeOut" }}
+              onAnimationComplete={d === 1 ? () => setPuffs((ps) => ps.filter((x) => x.id !== p.id)) : undefined}
+            />
+          ))}
+        </div>
+      ))}
 
       {prop === "yarn" && (
         <motion.div className="absolute top-0 left-0 h-[30px] w-[30px]" style={{ x: propX, y: propY, rotate: propSpin }} aria-hidden>
@@ -294,8 +630,50 @@ export function CatVisit({ seed, finale, label }: { seed: number; finale: boolea
 
       {visible && (
         <motion.div
-          className="pointer-events-auto absolute top-0 left-0"
-          style={{ x, y, rotate: rot, scaleY: squash, width: S, height: S, originX: 0.5, originY: flip === "upside" ? 0 : 1 }}
+          className="pointer-events-auto absolute top-0 left-0 touch-none"
+          style={{
+            x,
+            y,
+            rotate: rot,
+            scaleY: squash,
+            width: S,
+            height: S,
+            originX: 0.5,
+            originY: pose === "dangle" ? 0.2 : flip === "upside" ? 0 : 1,
+          }}
+          // Drag upwards to pick the cat up; rubbing side to side is petting.
+          onPointerDown={(e) => {
+            press.current = { x: e.clientX, y: e.clientY, lx: e.clientX, lt: performance.now(), lifted: false };
+          }}
+          onPointerMove={(e) => {
+            const p = press.current;
+            if (!p) return;
+            if (!p.lifted) {
+              const dx = e.clientX - p.x;
+              const dy = e.clientY - p.y;
+              if (dy < -16 && -dy > Math.abs(dx) * 1.1) {
+                p.lifted = true;
+                e.currentTarget.setPointerCapture(e.pointerId);
+                api.current?.grab(e.clientX, e.clientY);
+              }
+              return;
+            }
+            const now = performance.now();
+            const vx = ((e.clientX - p.lx) / Math.max(8, now - p.lt)) * 16;
+            p.lx = e.clientX;
+            p.lt = now;
+            api.current?.move(e.clientX, e.clientY, vx);
+          }}
+          onPointerUp={() => {
+            const p = press.current;
+            press.current = null;
+            if (p?.lifted) api.current?.release();
+          }}
+          onPointerCancel={() => {
+            const p = press.current;
+            press.current = null;
+            if (p?.lifted) api.current?.release();
+          }}
         >
           <div className="h-full w-full" style={{ transform: inner }}>
             <Cat
@@ -304,6 +682,8 @@ export function CatVisit({ seed, finale, label }: { seed: number; finale: boolea
               lookUp={lookUp}
               pace={pace}
               cheer={cheer}
+              kiss={kiss}
+              excited={excited}
               className="h-full w-full drop-shadow-[0_6px_10px_rgba(43,42,51,0.25)]"
               label={label}
               onPet={() => {
@@ -312,6 +692,24 @@ export function CatVisit({ seed, finale, label }: { seed: number; finale: boolea
               }}
             />
           </div>
+
+          {/* A little speech bubble, so you can tell what she's thinking */}
+          <AnimatePresence>
+            {emote && (
+              <motion.span
+                key={emote.id}
+                className="font-hand pointer-events-none absolute min-w-[36px] rounded-full border border-paper-ink/10 bg-paper px-3 py-0.5 text-center text-[23px] leading-tight font-bold whitespace-nowrap text-paper-ink shadow-[0_6px_16px_rgba(43,42,51,0.28)]"
+                style={{ top: bubble.top, left: bubble.left, translateX: "-50%", translateY: "-100%" }}
+                initial={{ opacity: 0, scale: 0.4, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.15 } }}
+                transition={{ type: "spring", stiffness: 500, damping: 22 }}
+                aria-hidden
+              >
+                {emote.text}
+              </motion.span>
+            )}
+          </AnimatePresence>
         </motion.div>
       )}
     </motion.div>

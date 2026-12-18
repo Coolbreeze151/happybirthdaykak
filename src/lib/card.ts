@@ -4,7 +4,7 @@ import type { CardData } from "./types";
 
 const NAME = "Sha’irah";
 const NICKNAME = "Kakak";
-const TITLE = "Cikgu";
+const TITLE = "Kakak";
 // ISO date (YYYY-MM-DD). Can be overridden with the BIRTHDAY env var.
 const BIRTHDAY = process.env.BIRTHDAY ?? "1994-12-31";
 

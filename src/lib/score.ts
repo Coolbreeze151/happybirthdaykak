@@ -407,6 +407,39 @@ class Score {
     crackle.stop(t + 1.2);
   }
 
+  /** The cat's little "mrrp?" greeting: a rising, trilled chirp, kept soft. */
+  chirp() {
+    if (!this.playing || !this.ctx || this.ctx.state !== "running") return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const voice = ctx.createOscillator();
+    voice.type = "triangle";
+    voice.frequency.setValueAtTime(460, t);
+    voice.frequency.exponentialRampToValueAtTime(780, t + 0.1);
+    voice.frequency.exponentialRampToValueAtTime(620, t + 0.24);
+    // The rolled "rr": a fast flutter in volume.
+    const trill = ctx.createOscillator();
+    trill.frequency.value = 32;
+    const depth = ctx.createGain();
+    depth.gain.value = 0.45;
+    const amp = ctx.createGain();
+    amp.gain.value = 0.55;
+    trill.connect(depth).connect(amp.gain);
+    const soft = ctx.createBiquadFilter();
+    soft.type = "lowpass";
+    soft.frequency.value = 2000;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(0.1, t + 0.03);
+    env.gain.setValueAtTime(0.1, t + 0.16);
+    env.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+    voice.connect(amp).connect(soft).connect(env).connect(this.master);
+    voice.start(t);
+    trill.start(t);
+    voice.stop(t + 0.32);
+    trill.stop(t + 0.32);
+  }
+
   /** A knife gliding through sponge, then a little sparkle as the slice comes free. */
   slice() {
     if (!this.playing || !this.ctx) return;

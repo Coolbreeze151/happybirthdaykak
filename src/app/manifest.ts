@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "For Cikgu Sha’irah",
+    name: "For Kakak Sha’irah",
     short_name: "Kakak 🎂",
     description: "A birthday card from the family.",
     start_url: "/",

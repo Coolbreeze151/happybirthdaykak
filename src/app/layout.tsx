@@ -34,7 +34,7 @@ const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
 
 export const metadata: Metadata = {
   metadataBase: new URL(host ? `https://${host}` : "http://localhost:3000"),
-  title: "For Cikgu Sha’irah",
+  title: "For Kakak Sha’irah",
   description: "A birthday card from the family. Open it on your birthday.",
   robots: { index: false, follow: false },
   appleWebApp: { capable: true, title: "For Kakak", statusBarStyle: "black-translucent" },

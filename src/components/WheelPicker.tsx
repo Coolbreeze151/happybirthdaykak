@@ -3,15 +3,21 @@
 import { useCallback, useEffect, useRef } from "react";
 import { haptic } from "@/lib/haptics";
 
-// Rows shrink a little on short screens so the whole page still fits.
-const ITEM_H = "clamp(34px, 5.6dvh, 44px)";
+// Rows shrink on short screens so the whole page fits without scrolling.
+const ITEM_H = "clamp(30px, 5dvh, 44px)";
 const VISIBLE = 5;
+// A looping wheel repeats its items and quietly re-centres when it settles,
+// so it can be spun either way forever (01 sits right below 31, Jan below Dec).
+const COPIES = 9;
+const MID = Math.floor(COPIES / 2);
 
 type Props<T extends string | number> = {
   label: string;
   items: { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
+  /** Wrap around at the ends, like the day and month wheels on a phone. */
+  loop?: boolean;
   className?: string;
 };
 
@@ -19,44 +25,61 @@ type Props<T extends string | number> = {
  * A native-feeling scroll wheel built on CSS scroll snapping, with a 3D
  * barrel effect and a haptic tick for every notch.
  */
-export function WheelPicker<T extends string | number>({ label, items, value, onChange, className }: Props<T>) {
+export function WheelPicker<T extends string | number>({ label, items, value, onChange, loop = false, className }: Props<T>) {
+  const n = items.length;
+  const copies = loop ? COPIES : 1;
+  const base = loop ? MID * n : 0;
+  const rows = Array.from({ length: n * copies }, (_, i) => ({ ...items[i % n], copy: Math.floor(i / n), index: i }));
+
   const scroller = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const lastIndex = useRef(items.findIndex((i) => i.value === value));
-  // The row height in pixels, measured from the layout since it depends on the screen.
+  const lastRow = useRef(base + Math.max(0, items.findIndex((i) => i.value === value)));
   const rowH = useRef(44);
+  const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const paint = useCallback(() => {
     const el = scroller.current;
     if (!el) return;
     const center = el.scrollTop / rowH.current;
-    itemRefs.current.forEach((node, i) => {
-      if (!node) return;
+    // Only rows near the centre are visible, so only those need painting.
+    const from = Math.max(0, Math.floor(center) - 4);
+    const to = Math.min(itemRefs.current.length - 1, Math.ceil(center) + 4);
+    for (let i = from; i <= to; i++) {
+      const node = itemRefs.current[i];
+      if (!node) continue;
       const d = Math.max(-2.6, Math.min(2.6, i - center));
       node.style.transform = `rotateX(${d * -22}deg) translateZ(0) scale(${1 - Math.abs(d) * 0.06})`;
       node.style.opacity = String(Math.max(0.12, 1 - Math.abs(d) * 0.36));
-    });
+    }
   }, []);
+
+  const jumpTo = useCallback(
+    (row: number) => {
+      const el = scroller.current!;
+      el.scrollTop = row * rowH.current;
+      lastRow.current = row;
+      paint();
+    },
+    [paint],
+  );
 
   // Position the wheel on the initial value.
   useEffect(() => {
-    const el = scroller.current!;
     const measure = () => {
       rowH.current = itemRefs.current[0]?.parentElement?.getBoundingClientRect().height || 44;
     };
     measure();
-    const idx = Math.max(0, items.findIndex((i) => i.value === value));
-    el.scrollTop = idx * rowH.current;
-    lastIndex.current = idx;
-    paint();
+    jumpTo(lastRow.current);
     // Keep the selected row centred if the screen height changes.
     const onResize = () => {
       measure();
-      el.scrollTop = lastIndex.current * rowH.current;
-      paint();
+      jumpTo(lastRow.current);
     };
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      clearTimeout(settle.current);
+    };
     // Only on mount: afterwards the wheel is the source of truth.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -64,17 +87,28 @@ export function WheelPicker<T extends string | number>({ label, items, value, on
   const onScroll = () => {
     const el = scroller.current!;
     paint();
-    const idx = Math.max(0, Math.min(items.length - 1, Math.round(el.scrollTop / rowH.current)));
-    if (idx !== lastIndex.current) {
-      lastIndex.current = idx;
-      haptic.tick();
-      onChange(items[idx].value);
+    const row = Math.max(0, Math.min(rows.length - 1, Math.round(el.scrollTop / rowH.current)));
+    if (row !== lastRow.current) {
+      const changed = row % n !== lastRow.current % n;
+      lastRow.current = row;
+      if (changed) {
+        haptic.tick();
+        onChange(items[row % n].value);
+      }
+    }
+    if (loop) {
+      // Once it comes to rest, slip back to the middle copy (invisible: same item).
+      clearTimeout(settle.current);
+      settle.current = setTimeout(() => {
+        const at = Math.round(el.scrollTop / rowH.current);
+        const home = base + (at % n);
+        if (home !== at) jumpTo(home);
+      }, 160);
     }
   };
 
   const nudge = (dir: 1 | -1) => {
-    const el = scroller.current!;
-    el.scrollBy({ top: dir * rowH.current, behavior: "smooth" });
+    scroller.current!.scrollBy({ top: dir * rowH.current, behavior: "smooth" });
   };
 
   return (
@@ -98,27 +132,32 @@ export function WheelPicker<T extends string | number>({ label, items, value, on
           WebkitMaskImage: "linear-gradient(to bottom, transparent, black 30%, black 70%, transparent)",
         }}
       >
-        {items.map((item, i) => (
-          <div
-            key={item.value}
-            role="option"
-            aria-selected={item.value === value}
-            onClick={() => scroller.current?.scrollTo({ top: i * rowH.current, behavior: "smooth" })}
-            className="snap-center select-none"
-            style={{ height: ITEM_H }}
-          >
-            {/* Transform lives on the inner element so snap points stay exact. */}
+        {rows.map((item) => {
+          // Screen readers hear one copy of the list, not nine.
+          const primary = item.copy === (loop ? MID : 0);
+          return (
             <div
-              ref={(n) => {
-                itemRefs.current[i] = n;
-              }}
-              className="flex h-full items-center justify-center text-[22px] font-medium text-chalk tabular-nums will-change-transform"
-              style={{ transformOrigin: "center center -60px" }}
+              key={`${item.copy}-${item.value}`}
+              role={primary ? "option" : undefined}
+              aria-hidden={primary ? undefined : true}
+              aria-selected={primary ? item.value === value : undefined}
+              onClick={() => scroller.current?.scrollTo({ top: item.index * rowH.current, behavior: "smooth" })}
+              className="snap-center select-none"
+              style={{ height: ITEM_H }}
             >
-              {item.label}
+              {/* Transform lives on the inner element so snap points stay exact. */}
+              <div
+                ref={(node) => {
+                  itemRefs.current[item.index] = node;
+                }}
+                className="flex h-full items-center justify-center text-[length:clamp(19px,3dvh,22px)] font-medium text-chalk tabular-nums will-change-transform"
+                style={{ transformOrigin: "center center -60px", opacity: 0.12 }}
+              >
+                {item.label}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

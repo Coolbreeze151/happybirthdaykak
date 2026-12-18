@@ -60,7 +60,7 @@ export function Gate({ onUnlock }: { onUnlock: (card: CardData, answer: Answer) 
   // included, fits on one screen without scrolling.
   return (
     <motion.main
-      className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col px-6 pt-[calc(var(--safe-top)+clamp(16px,4dvh,40px))] pb-[calc(var(--safe-bottom)+clamp(16px,3.5dvh,28px))]"
+      className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col px-6 pt-[calc(var(--safe-top)+clamp(12px,2.5dvh,40px))] pb-[calc(var(--safe-bottom)+clamp(12px,2.5dvh,28px))]"
       exit={{ opacity: 0, scale: 1.04, filter: "blur(8px)" }}
       transition={{ duration: 0.6 }}
     >
@@ -71,19 +71,19 @@ export function Gate({ onUnlock }: { onUnlock: (card: CardData, answer: Answer) 
         className="inline-flex items-center gap-2 self-start rounded-full border border-chalk-line bg-white/5 px-3 py-1.5 text-[13px] text-chalk-muted backdrop-blur-md"
       >
         <LockGlyph open={success} />
-        Sealed with love · for Cikgu only
+        Sealed with love · for Kakak only
       </motion.div>
 
       <motion.p
         initial={{ opacity: 0, x: -10 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ delay: 0.3 }}
-        className="font-hand chalk mt-[clamp(14px,3dvh,28px)] text-[26px] leading-none"
+        className="font-hand chalk mt-[clamp(10px,2dvh,28px)] text-[length:clamp(21px,3.4dvh,26px)] leading-none"
       >
-        Soalan 1 <span className="text-[20px] text-chalk-muted">(1 markah)</span>
+        Soalan 1 <span className="text-[0.78em] text-chalk-muted">(1 markah)</span>
       </motion.p>
 
-      <h1 className="font-display mt-2 text-[length:clamp(30px,min(6dvh,10.6vw),42px)] leading-[1.02] font-medium tracking-[-0.02em]">
+      <h1 className="font-display mt-1.5 text-[length:clamp(28px,min(5.3dvh,10vw),42px)] leading-[1.02] font-medium tracking-[-0.02em]">
         {HEADLINE.map((w, i) => (
           <motion.span
             key={i}
@@ -101,16 +101,16 @@ export function Gate({ onUnlock }: { onUnlock: (card: CardData, answer: Answer) 
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 1.2 }}
-        className="mt-4 text-[17px] leading-relaxed text-chalk-muted"
+        className="mt-[clamp(8px,1.6dvh,16px)] text-[length:clamp(16px,2.5dvh,17px)] leading-snug text-chalk"
       >
-        Prove it’s you. <span className="text-chalk">When did your story begin?</span>
+        When did your story begin?
       </motion.p>
 
       <motion.div
         initial={{ opacity: 0, y: 30 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 1.4, type: "spring", stiffness: 90, damping: 16 }}
-        className="mt-[clamp(16px,3.5dvh,32px)]"
+        className="mt-[clamp(12px,2.6dvh,32px)]"
       >
         {/* A little slate in a wooden frame */}
         <motion.div
@@ -120,10 +120,10 @@ export function Gate({ onUnlock }: { onUnlock: (card: CardData, answer: Answer) 
         >
           <div className="relative overflow-hidden rounded-[24px] bg-board-deep p-2 shadow-[inset_0_2px_12px_rgba(0,0,0,0.5)]">
             {/* Selection band */}
-            <div className="pointer-events-none absolute inset-x-2 top-1/2 h-[clamp(34px,5.6dvh,44px)] -translate-y-1/2 rounded-2xl border border-chalk/20 bg-chalk/[0.07]" />
+            <div className="pointer-events-none absolute inset-x-2 top-1/2 h-[clamp(30px,5dvh,44px)] -translate-y-1/2 rounded-2xl border border-chalk/20 bg-chalk/[0.07]" />
             <div className="relative grid grid-cols-[1fr_1.2fr_1.4fr] gap-1">
-              <WheelPicker label="Day" items={DAYS} value={day} onChange={setDay} />
-              <WheelPicker label="Month" items={MONTH_ITEMS} value={month} onChange={setMonth} />
+              <WheelPicker label="Day" items={DAYS} value={day} onChange={setDay} loop />
+              <WheelPicker label="Month" items={MONTH_ITEMS} value={month} onChange={setMonth} loop />
               <WheelPicker label="Year" items={YEARS} value={year} onChange={setYear} />
             </div>
 
@@ -159,7 +159,7 @@ export function Gate({ onUnlock }: { onUnlock: (card: CardData, answer: Answer) 
         </motion.div>
       </motion.div>
 
-      <div className="mt-[clamp(10px,2dvh,20px)] min-h-[clamp(36px,6dvh,48px)] text-center" aria-live="polite">
+      <div className="mt-[clamp(6px,1.4dvh,20px)] min-h-[clamp(30px,5dvh,48px)] text-center" aria-live="polite">
         <AnimatePresence mode="wait">
           {attempts > 0 && !success && (
             <motion.p
@@ -167,7 +167,7 @@ export function Gate({ onUnlock }: { onUnlock: (card: CardData, answer: Answer) 
               initial={{ opacity: 0, y: 8, rotate: -1 }}
               animate={{ opacity: 1, y: 0, rotate: -1 }}
               exit={{ opacity: 0, y: -8 }}
-              className="font-hand text-[24px] leading-tight text-[#ff9f98]"
+              className="font-hand text-[length:clamp(20px,3.2dvh,24px)] leading-tight text-[#ff9f98]"
             >
               ✗ {WRONG[Math.min(attempts - 1, WRONG.length - 1)]}
             </motion.p>
@@ -183,7 +183,7 @@ export function Gate({ onUnlock }: { onUnlock: (card: CardData, answer: Answer) 
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 1.6 }}
-        className="relative mt-auto h-16 w-full overflow-hidden rounded-full bg-chalk text-[17px] font-semibold text-board-deep shadow-[0_12px_40px_-12px_rgba(243,239,228,0.45)] disabled:opacity-95"
+        className="relative mt-auto h-[clamp(52px,8dvh,64px)] w-full shrink-0 overflow-hidden rounded-full bg-chalk text-[17px] font-semibold text-board-deep shadow-[0_12px_40px_-12px_rgba(243,239,228,0.45)] disabled:opacity-95"
       >
         <span className="relative">{success ? "Correct ✓" : pending ? "Marking…" : "Check my answer"}</span>
         {pending && (

@@ -13,7 +13,8 @@ import type { Letter, ReportLine } from "@/lib/types";
  * be any length; long ones scroll.
  *
  * `subject` is the fun line written on the exercise book's label. Change it
- * to anything you like.
+ * to anything you like. `signoff` is the line before the name at the end
+ * (default "Love,"); set it to "" to end with just the name.
  */
 
 /** Her cat's name. Leave as null and the card just says "your cat". */
@@ -56,6 +57,7 @@ Happy birthday, Kakak!`,
     emblem: "balloon",
     palette: ["#FFC9B5", "#E0627A"],
     subject: "Sisterhood",
+    signoff: "",
     body: `[Placeholder — Haziqah's message goes here.]
 
 Happy birthday, Kakak!`,
@@ -76,6 +78,7 @@ Happy birthday, Kakak!`,
     emblem: "rocket",
     palette: ["#C3A6FF", "#6E44D9"],
     subject: "Adventures",
+    signoff: "",
     body: `[Placeholder — Ismah's message goes here.]
 
 Happy birthday, Kakak!`,
@@ -94,17 +97,18 @@ Happy birthday, sayang.`,
 ];
 
 /**
- * The report card at the very end. Edit freely.
+ * The report card at the very end. The card's own labels are in English;
+ * these descriptions can mix English and Malay. Edit freely.
  */
 export const report: { lines: ReportLine[]; remark: string } = {
   lines: [
-    { subject: "Best Kakak", grade: "A+" },
-    { subject: "Favourite Cikgu", grade: "A+" },
-    { subject: "Cat mum (to one very round cat)", grade: "A+" },
-    { subject: "Beloved wife", grade: "A+" },
-    { subject: "Kindness & patience", grade: "A+" },
-    { subject: "Laughter", grade: "A+" },
+    { subject: "Best Kakak in the whole world", grade: "A+" },
+    { subject: "Teacher kesayangan murid-murid", grade: "A+" },
+    { subject: "Cat mum to one very bulat kucing", grade: "A+" },
+    { subject: "Isteri tersayang, beloved wife", grade: "A+" },
+    { subject: "Kindness & kesabaran", grade: "A+" },
+    { subject: "Always ceria, always laughing", grade: "A+" },
   ],
   remark:
-    "A joy to have in the family. Patient, kind and endlessly caring, to her pupils, her cat and every one of us. Keep shining in the year ahead.",
+    "A joy to have in the family. Patient, kind and always penuh kasih sayang, to her murid-murid, her kucing and every one of us. Keep shining in the year ahead, Kakak!",
 };

@@ -6,6 +6,7 @@ import { haptic } from "@/lib/haptics";
 import { getScore } from "@/lib/score";
 import type { CardData } from "@/lib/types";
 import { Stamp } from "./Marks";
+import { PawSignature } from "./PawSignature";
 
 /** A short, dark pause before the last letter. */
 export function FinalePrelude({ from, onDone }: { from: string; onDone: () => void }) {
@@ -75,17 +76,17 @@ export function ReportCard({ card, onBack }: { card: CardData; onBack: () => voi
       >
         {/* Header, like a school report */}
         <div className="border-b-2 border-double border-paper-ink/25 pb-4 text-center">
-          <p className="text-[11px] font-bold tracking-[0.28em] text-paper-muted uppercase">Sekolah Keluarga Kita</p>
-          <h2 className="font-display mt-1.5 text-[30px] leading-tight font-semibold">Kad Laporan</h2>
-          <p className="text-[13px] text-paper-muted">Report card · {year}</p>
+          <p className="text-[11px] font-bold tracking-[0.28em] text-paper-muted uppercase">Our Family School</p>
+          <h2 className="font-display mt-1.5 text-[30px] leading-tight font-semibold">Report Card</h2>
+          <p className="text-[13px] text-paper-muted">{year} · with love</p>
         </div>
 
         <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[14px]">
           {[
-            ["Nama", `${card.name} (${card.nickname})`],
-            ["Kelas", "Paling Disayangi · Most Loved"],
-            ["Umur", `${card.age}`],
-            ["Kehadiran", `${card.age} / ${card.age} years 💯`],
+            ["Name", `${card.name} (${card.nickname})`],
+            ["Class", "Most Loved · Paling Disayangi"],
+            ["Age", `${card.age}, dan masih muda`],
+            ["Attendance", `${card.age} / ${card.age} tahun 💯`],
           ].map(([k, v]) => (
             <div key={k} className="contents">
               <dt className="text-[11px] font-bold tracking-[0.14em] text-paper-muted uppercase leading-[22px]">{k}</dt>
@@ -97,8 +98,8 @@ export function ReportCard({ card, onBack }: { card: CardData; onBack: () => voi
         <table className="mt-5 w-full border-collapse text-left">
           <thead>
             <tr className="border-y border-paper-ink/20 text-[11px] font-bold tracking-[0.14em] text-paper-muted uppercase">
-              <th className="py-2 font-bold">Subjek</th>
-              <th className="py-2 text-right font-bold">Gred</th>
+              <th className="py-2 font-bold">Subject</th>
+              <th className="py-2 text-right font-bold">Grade</th>
             </tr>
           </thead>
           <tbody>
@@ -121,21 +122,21 @@ export function ReportCard({ card, onBack }: { card: CardData; onBack: () => voi
         </table>
 
         <div className="mt-5">
-          <p className="text-[11px] font-bold tracking-[0.14em] text-paper-muted uppercase">Catatan · Remarks</p>
+          <p className="text-[11px] font-bold tracking-[0.14em] text-paper-muted uppercase">Remarks</p>
           <p className="font-hand mt-1 text-[22px] leading-[1.25] text-[#24306b]">{card.report.remark}</p>
         </div>
 
         <div className="mt-5 border-t border-paper-ink/15 pt-4">
-          <p className="text-[11px] font-bold tracking-[0.14em] text-paper-muted uppercase">Tandatangan · Signed by</p>
+          <p className="text-[11px] font-bold tracking-[0.14em] text-paper-muted uppercase">Signed by</p>
           <p className="font-hand mt-1 pr-[7.5rem] text-[22px] leading-[1.3]">
-            {family.join(" · ")} <span className="text-paper-muted">· and one very round cat 🐾</span>
+            {family.join(" · ")} <span className="text-paper-muted">· and one very bulat kucing</span> <PawSignature trigger delay={Math.round((stampAt + 1.1) * 1000)} size={34} />
           </p>
         </div>
 
         <div className="pointer-events-none absolute right-3 bottom-4">
           <Stamp delay={stampAt} className="text-[13px]">
-            <span>Lulus</span>
-            <span className="mt-1 text-[10px] tracking-[0.2em]">Cemerlang</span>
+            <span>Passed</span>
+            <span className="mt-1 text-[10px] tracking-[0.2em]">with distinction</span>
           </Stamp>
         </div>
       </motion.article>

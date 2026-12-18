@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
-export const alt = "A birthday card for Cikgu Sha’irah, from the family";
+export const alt = "A birthday card for Kakak Sha’irah, from the family";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -26,7 +26,7 @@ export default async function Image() {
       >
         <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
           <div style={{ fontSize: 34, opacity: 0.7, fontStyle: "italic" }}>A birthday card from the family</div>
-          <div style={{ fontSize: 118, fontStyle: "italic", lineHeight: 1.05, marginTop: 14, color: "#ffe08a" }}>For Cikgu</div>
+          <div style={{ fontSize: 118, fontStyle: "italic", lineHeight: 1.05, marginTop: 14, color: "#ffe08a" }}>For Kakak</div>
           <div style={{ fontSize: 118, fontStyle: "italic", lineHeight: 1.05, color: "#ffe08a" }}>Sha’irah</div>
           <div style={{ fontSize: 34, opacity: 0.7, marginTop: 28, fontStyle: "italic" }}>Open when it’s your day.</div>
         </div>

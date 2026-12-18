@@ -375,7 +375,7 @@ function WelcomeBack({ onOpen }: { onOpen: () => Promise<void> }) {
         transition={{ delay: 0.2 }}
         className="font-hand chalk mt-5 text-[28px] leading-none"
       >
-        Welcome back, Cikgu
+        Welcome back, Kakak
       </motion.p>
       <motion.h1
         initial={{ opacity: 0, y: 14, filter: "blur(8px)" }}
