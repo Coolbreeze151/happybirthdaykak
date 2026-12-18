@@ -432,10 +432,12 @@ type HeadProps = {
   blep?: boolean;
   /** Mouth wide open: meowing in protest. */
   open?: boolean;
+  /** Leave the collar off, for poses that draw it at the neck themselves. */
+  noCollar?: boolean;
 };
 
 /** A wide, round head (big cats have big cheeks), drawn around its centre. */
-function Head({ cx, cy, fur, happy, sleeping, eyeDx, eyeDy, twitch, tilt, kissing, excited, blep, open }: HeadProps) {
+function Head({ cx, cy, fur, happy, sleeping, eyeDx, eyeDy, twitch, tilt, kissing, excited, blep, open, noCollar }: HeadProps) {
   const flick = twitch % 2 === 0;
   return (
     // Drawn around (80, 58), then moved into place. The tilt lives on an inner
@@ -461,9 +463,13 @@ function Head({ cx, cy, fur, happy, sleeping, eyeDx, eyeDy, twitch, tilt, kissin
       <path d="M48 56 L36 60 L46 64 L35 70 L48 71Z" fill={`url(#${fur})`} stroke="rgb(255 255 255 / 0.1)" strokeWidth="1" strokeLinejoin="round" />
       <path d="M112 56 L124 60 L114 64 L125 70 L112 71Z" fill={`url(#${fur})`} stroke="rgb(255 255 255 / 0.1)" strokeWidth="1" strokeLinejoin="round" />
       {/* Red collar with her little white cat charm, under the chin */}
-      <path d="M54 80 Q80 100 106 80" stroke={COLLAR} strokeWidth="5.5" strokeLinecap="round" fill="none" />
-      <path d="M56 79.6 Q80 98 104 79.6" stroke="rgb(255 255 255 / 0.3)" strokeWidth="0.9" strokeLinecap="round" fill="none" />
-      <Charm x={80} y={91} />
+      {!noCollar && (
+        <>
+          <path d="M54 80 Q80 100 106 80" stroke={COLLAR} strokeWidth="5.5" strokeLinecap="round" fill="none" />
+          <path d="M56 79.6 Q80 98 104 79.6" stroke="rgb(255 255 255 / 0.3)" strokeWidth="0.9" strokeLinecap="round" fill="none" />
+          <Charm x={80} y={91} />
+        </>
+      )}
       <ellipse cx="80" cy="58" rx="35" ry="28" fill={`url(#${fur})`} stroke="rgb(255 255 255 / 0.12)" strokeWidth="1.2" />
       <path d="M62 46 q-4 6 -2 13 M98 46 q4 6 2 13 M66 76 q-6 -2 -9 -7 M94 76 q6 -2 9 -7" stroke={STRIPE} strokeWidth="2.2" strokeLinecap="round" fill="none" opacity="0.75" />
       {/* Tabby face: the "M" on a paler forehead, a ginger nose bridge, cheek stripes */}
@@ -706,11 +712,17 @@ function Belly({ fur, sheen, happy, twitch, kissing, excited, eyeDx }: { fur: st
         <ellipse cx="104" cy="118" rx="30" ry="13" fill={`url(#${sheen})`} />
         <path d="M86 112 l4 5 4 -5 4 5 4 -5 4 5 4 -5 4 5 4 -5" stroke="rgb(255 255 255 / 0.1)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
       </motion.g>
+      {/* Collar round the neck, where the head meets the body; the charm flops onto the floor side */}
+      <path d="M66 92 Q86 116 66 140" stroke={COLLAR} strokeWidth="5" strokeLinecap="round" fill="none" />
+      <path d="M67.5 93.5 Q85 116 67.5 138.5" stroke="rgb(255 255 255 / 0.3)" strokeWidth="0.9" strokeLinecap="round" fill="none" />
+      <g transform="rotate(-35 77 128)">
+        <Charm x={77} y={128} />
+      </g>
       {/* Head, upside down, looking at her */}
       <g transform="rotate(180 46 116)">
         <motion.g animate={{ rotate: [-4, 4] }} transition={{ duration: 1.8, repeat: Infinity, repeatType: "mirror", ease: "easeInOut" }} style={pivot(46, 116)}>
           <g transform="translate(46 116) scale(0.82) translate(-46 -116)">
-            <Head cx={46} cy={116} fur={fur} happy={happy} sleeping={false} eyeDx={-eyeDx} eyeDy={0} twitch={twitch} kissing={kissing} excited={excited} />
+            <Head cx={46} cy={116} fur={fur} happy={happy} sleeping={false} eyeDx={-eyeDx} eyeDy={0} twitch={twitch} kissing={kissing} excited={excited} noCollar />
           </g>
         </motion.g>
       </g>
