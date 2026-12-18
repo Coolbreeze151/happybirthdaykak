@@ -600,7 +600,8 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
       y.set(spot.bottom - box.top);
       arrive();
       haptic.success();
-      await go(y, spot.top - box.top - S * 0.62, { type: "spring", stiffness: 320, damping: 15 });
+      // Paws hooked over the top edge of the button.
+      await go(y, spot.top - box.top - S * 0.8, { type: "spring", stiffness: 320, damping: 15 });
       say("found me!", 1500);
       setCheer((c) => c + 1);
       await wait(600);

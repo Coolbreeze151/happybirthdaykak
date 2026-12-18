@@ -511,7 +511,7 @@ export function LetterSheet({ letter, index, total, shared, catLabel, next, onCl
                 </motion.button>
               )}
               <div className="relative">
-                <HidingTail hiding={hiding} onFind={(spot) => seek.current?.(spot)} />
+                <HidingCat hiding={hiding} onFind={(spot) => seek.current?.(spot)} />
                 <button
                   type="button"
                   onClick={onClose}
@@ -532,12 +532,59 @@ export function LetterSheet({ letter, index, total, shared, catLabel, next, onCl
 }
 
 /**
- * Hide & seek: a black tail curling up from behind the button, swishing.
- * Tapping it (a 56 px target) tells the cat it has been found.
+ * Hide & seek: the cat crouches behind the "Back to all letters" button. Its
+ * ears and eyes peek over the top edge, glancing about and ducking now and
+ * then, and its tail sticks out at the other end, swishing. Tapping either one
+ * (each a 56 px target or larger) tells the cat it has been found.
  */
-function HidingTail({ hiding, onFind }: { hiding: boolean; onFind: (spot: DOMRect) => void }) {
+function HidingCat({ hiding, onFind }: { hiding: boolean; onFind: (spot: DOMRect) => void }) {
+  const [look, setLook] = useState(0);
+  const [ducked, setDucked] = useState(false);
+
+  // Glance left, right, centre… and every so often duck out of sight for a moment.
+  useEffect(() => {
+    if (!hiding) return;
+    const glances = [-0.9, 0, 0.9, 0];
+    let step = 0;
+    let duck: ReturnType<typeof setTimeout> | undefined;
+    const t = setInterval(() => {
+      step++;
+      if (step % 5 === 4) {
+        setDucked(true);
+        duck = setTimeout(() => setDucked(false), 900);
+      } else setLook(glances[step % glances.length]);
+    }, 1400);
+    return () => {
+      clearInterval(t);
+      clearTimeout(duck);
+    };
+  }, [hiding]);
+
+  const find = (e: React.MouseEvent<HTMLButtonElement>) => {
+    haptic.tap();
+    // The cat pops up from behind the button, above the part she tapped.
+    const part = e.currentTarget.getBoundingClientRect();
+    const button = (e.currentTarget.parentElement ?? e.currentTarget).getBoundingClientRect();
+    onFind(new DOMRect(part.x, button.y, part.width, button.height));
+  };
+
   return (
     <AnimatePresence>
+      {hiding && (
+        <motion.button
+          key="head"
+          type="button"
+          aria-label="A cat is peeking over the button. Tap to find it"
+          className="absolute -top-[58px] left-8 z-0 h-[96px] w-[96px]"
+          initial={{ y: 48 }}
+          animate={{ y: ducked ? 44 : 0 }}
+          exit={{ y: 48, transition: { duration: 0.2, ease: "easeIn" } }}
+          transition={{ type: "spring", stiffness: 320, damping: 22 }}
+          onClick={find}
+        >
+          <Cat pose="peek" pettable={false} look={look} className="h-full w-full" />
+        </motion.button>
+      )}
       {hiding && (
         <motion.button
           key="tail"
@@ -548,13 +595,7 @@ function HidingTail({ hiding, onFind }: { hiding: boolean; onFind: (spot: DOMRec
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 36, opacity: 0, transition: { duration: 0.2, ease: "easeIn" } }}
           transition={{ type: "spring", stiffness: 260, damping: 18 }}
-          onClick={(e) => {
-            haptic.tap();
-            // The cat pops up where its tail was, from behind the button.
-            const tail = e.currentTarget.getBoundingClientRect();
-            const button = (e.currentTarget.parentElement ?? e.currentTarget).getBoundingClientRect();
-            onFind(new DOMRect(tail.x, button.y, tail.width, button.height));
-          }}
+          onClick={find}
         >
           <svg viewBox="0 0 40 60" className="h-[52px] w-[36px] overflow-visible" aria-hidden>
             <defs>
