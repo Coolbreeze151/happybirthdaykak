@@ -62,7 +62,8 @@ const LEG = "#504840";
 // Tails are one flat colour: a patterned stroke can vanish past the edge of the drawing in some browsers.
 const TAIL = "#4a443d";
 const COLLAR = "#cf3f52";
-const STRIPE = "#1a1816";
+// A very dark brown-grey rather than black, so the stripes look softer.
+const STRIPE = "#2a2520";
 const TAN = "#9a7a56";
 const MUZZLE = "#bfa784";
 
@@ -949,13 +950,14 @@ function Stripes({ clip, kind, box }: { clip: string; kind: "front" | "side"; bo
       for (const e of [x0 - 4, x1 + 4]) {
         const tip = e < x0 ? x0 + reach : x1 - reach;
         const mid = (e + tip) / 2;
-        d += `M${e} ${y - 6} Q${mid} ${y - 3.2} ${tip} ${y + 5} Q${mid} ${y + 4.6} ${e} ${y + 6}Z`;
+        // Ends in a rounded tip rather than a needle point
+        d += `M${e} ${y - 6} Q${mid} ${y - 3.2} ${tip} ${y + 3} A2 2 0 0 ${e < x0 ? 1 : 0} ${tip} ${y + 7} Q${mid} ${y + 4.6} ${e} ${y + 6}Z`;
       }
     }
   } else {
     for (let x = x0; x <= x1; x += 11.5) {
       const mid = y0 + (y1 - y0) / 2;
-      d += `M${x - 6.2} ${y0 - 4} Q${x - 1.8} ${mid} ${x + 2.4} ${y1} Q${x + 5} ${mid} ${x + 6.2} ${y0 - 4}Z`;
+      d += `M${x - 6.2} ${y0 - 4} Q${x - 1.8} ${mid} ${x + 0.4} ${y1} A2 2 0 0 0 ${x + 4.4} ${y1} Q${x + 5} ${mid} ${x + 6.2} ${y0 - 4}Z`;
     }
   }
   return (
@@ -963,7 +965,7 @@ function Stripes({ clip, kind, box }: { clip: string; kind: "front" | "side"; bo
       <clipPath id={id}>
         <path d={clip} />
       </clipPath>
-      <path d={d} fill={STRIPE} opacity="0.88" clipPath={`url(#${id})`} />
+      <path d={d} fill={STRIPE} opacity="0.78" clipPath={`url(#${id})`} />
     </g>
   );
 }
