@@ -230,8 +230,8 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef, si
         alive();
       };
       /** Stay put for a while; petting adds time. */
-      const hold = async (ms: number) => {
-        holdUntil.current = Date.now() + ms * LINGER;
+      const hold = async (ms: number, linger = LINGER) => {
+        holdUntil.current = Date.now() + ms * linger;
         while (Date.now() < holdUntil.current) await wait(120);
       };
       /** Sitting down with a little weight to it: a squash, a settle, a puff of dust. */
@@ -538,7 +538,8 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef, si
         await walkTo(W * 0.5 - S / 2);
         await plop(0.5);
         say("hide & seek?", 1900);
-        await hold(2000);
+        // Hide & seek keeps its original, quicker pace.
+        await hold(2000, 1);
         setExcited(true);
         await walkTo(offR, 3.2, false);
         setExcited(false);
