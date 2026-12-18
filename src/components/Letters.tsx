@@ -603,8 +603,8 @@ function HidingCat({ hiding, onFind }: { hiding: boolean; onFind: (spot: DOMRect
           <svg viewBox="0 0 40 60" className="h-[52px] w-[36px] overflow-visible" aria-hidden>
             <defs>
               <linearGradient id="hiding-tail" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stopColor="#5f584f" />
-                <stop offset="1" stopColor="#3a3631" />
+                <stop offset="0" stopColor="#514b43" />
+                <stop offset="1" stopColor="#312e2a" />
               </linearGradient>
             </defs>
             <motion.path
