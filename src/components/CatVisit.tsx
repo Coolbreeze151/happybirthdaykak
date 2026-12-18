@@ -793,6 +793,10 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef, si
         arrive();
         setVisible(true);
         await walkTo(cx - S / 2, 1.6, false);
+        // The letter may have settled since it set off: line up exactly
+        // under the stamp, so the paws land right where the prints appear.
+        const exact = rel().cx - S / 2;
+        if (Math.abs(exact - x.get()) > 1) await walkTo(exact, 1.2, false);
         setPose("sit");
         setFlip("none");
         say("✍︎", 900);
@@ -803,6 +807,7 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef, si
         await go(y, atPress() - S * 0.22, { type: "spring", stiffness: 380, damping: 20 });
         await wait(420);
         // …and stamp!
+        x.set(rel().cx - S / 2);
         await go(y, atPress(), { duration: 0.11, ease: "easeIn" });
         press();
         puff(x.get() + S / 2);

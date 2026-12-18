@@ -500,13 +500,14 @@ export function LetterSheet({ letter, index, total, shared, catLabel, next, onCl
               {love
                 ? signed && (
                     <>
-                      {/* Both front paws come down just under the stamp, like a signature */}
-                      <PawPrint size={30} rotate={-14} className="absolute top-1/2 left-1/2 mt-[25px] -ml-[49px]" />
+                      {/* Both front paws come down just under the stamp, like a signature:
+                          34 px either side of its centre and 30 px below, where the cat's paws land */}
+                      <PawPrint size={30} rotate={-14} className="absolute top-1/2 left-1/2 mt-[15px] -ml-[49px]" />
                       <Stamp pressed color="#b3262c" className="text-[13px]">
                         <span>Forever</span>
                         <span className="mt-1 text-[10px] tracking-[0.2em]">& always</span>
                       </Stamp>
-                      <PawPrint size={30} rotate={10} className="absolute top-1/2 left-1/2 mt-[17px] ml-[19px]" />
+                      <PawPrint size={30} rotate={10} className="absolute top-1/2 left-1/2 mt-[15px] ml-[19px]" />
                     </>
                   )
                 : marked && (
