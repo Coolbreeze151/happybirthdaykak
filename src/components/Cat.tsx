@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, animate, motion, useAnimationFrame, useMotionValue, useTransform, type MotionValue } from "motion/react";
 import { haptic } from "@/lib/haptics";
 import { getScore } from "@/lib/score";
 
@@ -606,16 +606,29 @@ function Belly({ fur, sheen, happy, twitch, kissing, excited, eyeDx }: { fur: st
 }
 
 /**
- * Scooped up by the scruff: one long cat. Limp, it hangs and sways; struggling,
- * the back legs bicycle, the front paws flail, the body twists and the tail
- * lashes, mouth open in protest.
+ * Scooped up by the scruff: one long, heavy cat, all the weight sagging into a
+ * big round belly. Limp, it hangs and sways; struggling, the back legs bicycle,
+ * the front paws flail, the body twists and the tail lashes, mouth open in
+ * protest.
+ *
+ * Every moving part follows one smoothed struggle level rather than the raw
+ * prop, so the cat flares up quickly (0.25 s) and then tires and eases into
+ * going limp (0.9 s): no part ever snaps to a new position.
  */
 function Dangle({ fur, sheen, happy, eyeDx, eyeDy, twitch, kissing, struggle }: { fur: string; sheen: string; happy: boolean; eyeDx: number; eyeDy: number; twitch: number; kissing: boolean; struggle: number }) {
-  const s = Math.max(0, Math.min(1, struggle));
-  const loop = (limp: number, wild: number) => ({ duration: limp + (wild - limp) * s, repeat: Infinity, repeatType: "mirror" as const, ease: "easeInOut" as const });
+  const target = Math.max(0, Math.min(1, struggle));
+  const level = useMotionValue(target);
+  useEffect(() => {
+    const c = animate(level, target, target > level.get() ? { duration: 0.25, ease: "easeOut" } : { duration: 0.9, ease: [0.3, 0, 0.2, 1] });
+    return () => c.stop();
+  }, [level, target]);
+
+  const sway = useLoop(level, [-3, 3, -3], [-10, 10, -10], [1.8, 0.44], 0);
+  const lash = useLoop(level, [-16, 16, -16], [-34, 34, -34], [1.4, 0.32], 0.3);
+  const twist = useLoop(level, [1, 1, 1], [1, 0.92, 1], [2.4, 0.36], 0.6);
   return (
     <g>
-      <motion.g animate={{ rotate: [-3 - 7 * s, 3 + 7 * s] }} transition={loop(0.9, 0.22)} style={pivot(80, 40)}>
+      <motion.g style={{ ...pivot(80, 40), rotate: sway }}>
         {/* Tail: swinging, or lashing */}
         <motion.path
           d="M80 194 C76 212 88 226 80 244"
@@ -623,15 +636,13 @@ function Dangle({ fur, sheen, happy, eyeDx, eyeDy, twitch, kissing, struggle }: 
           strokeWidth="12"
           strokeLinecap="round"
           fill="none"
-          animate={{ rotate: [-16 - 18 * s, 16 + 18 * s] }}
-          transition={loop(0.7, 0.16)}
-          style={pivot(80, 194)}
+          style={{ ...pivot(80, 194), rotate: lash }}
         />
         {/* Back legs: dangling, or bicycling (thigh, knee, foot), out of step */}
-        <Limb x={54} y={182} side={-1} len={[14, 16]} w={17} s={s} upper={[[2, 5, 0, 2], [-12, 38, 8, -12]]} lower={[[4, 0, 7, 4], [35, 0, 75, 35]]} dur={[1.6, 0.31]} beans />
-        <Limb x={106} y={182} side={1} len={[14, 16]} w={17} s={s} upper={[[3, 0, 5, 3], [30, -10, 14, 30]]} lower={[[0, 6, 3, 0], [10, 70, 0, 10]]} dur={[1.8, 0.35]} beans />
-        {/* The long body, twisting */}
-        <motion.g animate={{ scaleX: [1, 1 - 0.08 * s] }} transition={loop(1.2, 0.18)} style={pivot(80, 150)}>
+        <Limb x={54} y={182} side={-1} len={[14, 16]} w={17} level={level} upper={[[2, 5, 0, 2], [-12, 38, 8, -12]]} lower={[[4, 0, 7, 4], [35, 0, 75, 35]]} dur={[1.6, 0.31]} offset={0.1} />
+        <Limb x={106} y={182} side={1} len={[14, 16]} w={17} level={level} upper={[[3, 0, 5, 3], [30, -10, 14, 30]]} lower={[[0, 6, 3, 0], [10, 70, 0, 10]]} dur={[1.8, 0.35]} offset={0.55} />
+        {/* The heavy body, twisting */}
+        <motion.g style={{ ...pivot(80, 150), scaleX: twist }}>
           <path
             d="M62 70 C42 96 14 132 18 164 C22 196 52 200 80 200 C108 200 138 196 142 164 C146 132 118 96 98 70Z"
             fill={`url(#${fur})`}
@@ -643,42 +654,67 @@ function Dangle({ fur, sheen, happy, eyeDx, eyeDy, twitch, kissing, struggle }: 
           <path d="M58 184 l4 -6 4 6 4 -6 4 6 4 -6 4 6 4 -6 4 6 4 -6 4 6" stroke="rgb(255 255 255 / 0.09)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
         </motion.g>
         {/* Front legs: hanging, or flailing and swiping (upper arm, elbow, paw), out of step */}
-        <Limb x={50} y={92} side={-1} len={[20, 18]} w={15} s={s} upper={[[3, 6, 1, 3], [18, 80, 40, 18]]} lower={[[0, 4, -2, 0], [-10, -65, 15, -10]]} dur={[1.4, 0.43]} beans />
-        <Limb x={110} y={92} side={1} len={[20, 18]} w={15} s={s} upper={[[2, 0, 5, 2], [60, 15, 85, 60]]} lower={[[2, -2, 4, 2], [-55, 10, -30, -55]]} dur={[1.5, 0.37]} beans />
-        <Head cx={80} cy={50} fur={fur} happy={happy} sleeping={false} eyeDx={eyeDx} eyeDy={eyeDy} twitch={twitch} kissing={kissing} excited open={s > 0.5} />
+        <Limb x={50} y={92} side={-1} len={[20, 18]} w={15} level={level} upper={[[3, 6, 1, 3], [18, 80, 40, 18]]} lower={[[0, 4, -2, 0], [-10, -65, 15, -10]]} dur={[1.4, 0.43]} offset={0.3} />
+        <Limb x={110} y={92} side={1} len={[20, 18]} w={15} level={level} upper={[[2, 0, 5, 2], [60, 15, 85, 60]]} lower={[[2, -2, 4, 2], [-55, 10, -30, -55]]} dur={[1.5, 0.37]} offset={0.8} />
+        <Head cx={80} cy={50} fur={fur} happy={happy} sleeping={false} eyeDx={eyeDx} eyeDy={eyeDy} twitch={twitch} kissing={kissing} excited open={target > 0.5} />
       </motion.g>
     </g>
   );
+}
+
+/** Reads a looping keyframe list (first value repeated last) at phase 0-1, easing in and out between keys. */
+function sample(keys: readonly number[], phase: number) {
+  const n = keys.length - 1;
+  const at = phase * n;
+  const i = Math.min(n - 1, Math.floor(at));
+  const t = 0.5 - 0.5 * Math.cos(Math.PI * (at - i));
+  return keys[i] + (keys[i + 1] - keys[i]) * t;
+}
+
+/**
+ * A looping motion that blends smoothly between a limp loop and a wild one as
+ * the struggle level changes. The loop's own clock speeds up and slows down
+ * with the level, so a change never makes it jump. offset staggers the phase.
+ */
+function useLoop(level: MotionValue<number>, limp: readonly number[], wild: readonly number[], period: [number, number], offset: number) {
+  const out = useMotionValue(limp[0]);
+  const phase = useRef(offset);
+  useAnimationFrame((_, delta) => {
+    const s = level.get();
+    phase.current = (phase.current + delta / 1000 / (period[0] + (period[1] - period[0]) * s)) % 1;
+    out.set(sample(limp, phase.current) * (1 - s) + sample(wild, phase.current) * s);
+  });
+  return out;
 }
 
 type Keys = readonly [number, number, number, number];
 
 /**
  * A two-part leg for the carried cat: a top segment swinging from the hip or
- * shoulder, and a lower segment bending at the knee or elbow, ending in a paw.
- * Angles are given as "outwards" for this side, as [limp, wild] keyframe loops,
- * blended by how hard the cat is struggling.
+ * shoulder, and a lower segment bending at the knee or elbow, ending in a paw
+ * with toe beans that show more the harder it struggles. Angles are given as
+ * "outwards" for this side, as [limp, wild] keyframe loops.
  */
-function Limb({ x, y, side, len, w, s, upper, lower, dur, beans }: { x: number; y: number; side: -1 | 1; len: [number, number]; w: number; s: number; upper: [Keys, Keys]; lower: [Keys, Keys]; dur: [number, number]; beans?: boolean }) {
+function Limb({ x, y, side, len, w, level, upper, lower, dur, offset }: { x: number; y: number; side: -1 | 1; len: [number, number]; w: number; level: MotionValue<number>; upper: [Keys, Keys]; lower: [Keys, Keys]; dur: [number, number]; offset: number }) {
   // Outwards is clockwise on the left, anticlockwise on the right.
-  const mix = ([limp, wild]: [Keys, Keys]) => limp.map((v, i) => -side * (v + (wild[i] - v) * s));
-  const loop = { duration: dur[0] + (dur[1] - dur[0]) * s, repeat: Infinity, ease: "easeInOut" as const };
+  const out = (k: Keys) => k.map((v) => -side * v);
+  const top = useLoop(level, out(upper[0]), out(upper[1]), dur, offset);
+  const bend = useLoop(level, out(lower[0]), out(lower[1]), dur, offset);
+  const beans = useTransform(level, (s) => 0.15 + 0.75 * s);
   const knee = y + len[0];
   const paw = knee + len[1];
   return (
-    <motion.g animate={{ rotate: mix(upper) }} transition={loop} style={pivot(x, y)}>
+    <motion.g style={{ ...pivot(x, y), rotate: top }}>
       <rect x={x - w / 2} y={y - w / 2} width={w} height={len[0] + w} rx={w / 2} fill="#26252c" stroke="rgb(255 255 255 / 0.1)" />
-      <motion.g animate={{ rotate: mix(lower) }} transition={loop} style={pivot(x, knee)}>
+      <motion.g style={{ ...pivot(x, knee), rotate: bend }}>
         <rect x={x - w / 2} y={knee - w / 2} width={w} height={len[1] + w / 2} rx={w / 2} fill="#26252c" stroke="rgb(255 255 255 / 0.1)" />
         <ellipse cx={x} cy={paw} rx={w * 0.62} ry={w * 0.52} fill="#2c2b33" stroke="rgb(255 255 255 / 0.14)" />
         {/* Toe beans, splayed in protest */}
-        {beans && (
-          <g fill="#ff9fb5" opacity={0.15 + 0.75 * s}>
-            <circle cx={x - w * 0.3} cy={paw + w * 0.12} r={w * 0.12} />
-            <circle cx={x} cy={paw + w * 0.24} r={w * 0.12} />
-            <circle cx={x + w * 0.3} cy={paw + w * 0.12} r={w * 0.12} />
-          </g>
-        )}
+        <motion.g fill="#ff9fb5" style={{ opacity: beans }}>
+          <circle cx={x - w * 0.3} cy={paw + w * 0.12} r={w * 0.12} />
+          <circle cx={x} cy={paw + w * 0.24} r={w * 0.12} />
+          <circle cx={x + w * 0.3} cy={paw + w * 0.12} r={w * 0.12} />
+        </motion.g>
       </motion.g>
     </motion.g>
   );
