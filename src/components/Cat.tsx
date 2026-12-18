@@ -63,14 +63,20 @@ const STRIPE = "#14110d";
 const TAN = "#b5865a";
 const MUZZLE = "#d2b08a";
 
-/** Wavy tabby bands, painted across the whole cat so they turn with each part. */
-const BANDS = Array.from({ length: 27 }, (_, i) => {
-  const y = -64 + i * 13;
-  const a = 3 + (i % 4) * 1.6;
-  const l = 13 + (i % 3) * 4;
-  let d = `M${-100 + ((i * 17) % 40)} ${y}`;
+/**
+ * Tabby markings: short, broken silver-grey swirls, painted across the whole cat
+ * so they turn with each part. Each streak breaks off before it reaches the
+ * next, like the marbled patches on her coat, never a stripe from side to side.
+ */
+const BANDS = Array.from({ length: 17 }, (_, i) => {
+  const y = -64 + i * 20;
+  const a = 4 + (i % 4) * 1.5;
+  const l = 12 + (i % 3) * 4;
+  let d = `M-100 ${y}`;
   for (let k = 0; k < 400 / (2 * l); k++) d += ` q${l / 2} ${-a} ${l} 0 t${l} 0`;
-  return { d, w: 1.6 + (i % 3) * 1.2, o: 0.2 + (i % 4) * 0.05 };
+  const on = 10 + ((i * 7) % 4) * 4;
+  const dash = `${on} ${30 + ((i * 5) % 3) * 12} ${on * 0.6} ${44 + ((i * 3) % 4) * 8}`;
+  return { d, w: 2 + (i % 3) * 0.9, o: 0.16 + (i % 3) * 0.05, dash, off: (i * 37) % 90 };
 });
 const pivot = (x: number, y: number) => ({ transformBox: "view-box", originX: `${x}px`, originY: `${y}px` }) as const;
 
@@ -202,7 +208,7 @@ export function Cat({ pose = "sit", className, pettable = true, look = 0, lookUp
           <rect x="-60" y="-64" width="280" height="340" fill={`url(#${fur}-base)`} />
           <g fill="none" stroke={BAND} strokeLinecap="round">
             {BANDS.map((b) => (
-              <path key={b.d} d={b.d} strokeWidth={b.w} opacity={b.o} />
+              <path key={b.d} d={b.d} strokeWidth={b.w} opacity={b.o} strokeDasharray={b.dash} strokeDashoffset={b.off} />
             ))}
           </g>
         </pattern>
