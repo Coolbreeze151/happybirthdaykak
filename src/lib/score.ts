@@ -2,9 +2,9 @@
  * The card's soundtrack, composed live with the Web Audio API.
  *
  * Nothing is downloaded and there is no licensing to worry about. The music
- * follows the story: a music-box "Happy Birthday" (public domain) when sound
- * is first turned on, a calm bed while reading, something more intimate for
- * the last letter and the wish, and a bright reprise once the candles go out.
+ * follows the story: a cat meowing "Happy Birthday" (public domain) over and
+ * over, on a calm bed while reading, softer and slower for the last letter and
+ * the wish, and brighter, with a second cat joining in, once the candles go out.
  */
 
 export type Scene = "letters" | "finale" | "celebrate";
@@ -69,6 +69,75 @@ const HAPPY_BIRTHDAY: [number, number][] = [
 
 const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 
+/** How the meowing cat sings in each scene. */
+const SONG: Record<Scene, { beat: number; level: number; duet: boolean; rest: number }> = {
+  letters: { beat: 0.56, level: 1, duet: false, rest: 3.5 },
+  finale: { beat: 0.66, level: 0.7, duet: false, rest: 5 },
+  celebrate: { beat: 0.48, level: 1, duet: true, rest: 2 },
+};
+
+/**
+ * One sung "meow" on a note of the tune. The voice scoops up into the pitch
+ * like a real cat, holds it with a little vibrato, then sags as the mouth
+ * closes: "mi-AOW". Short notes come out as a quick "mew".
+ */
+export function meowNote(ctx: BaseAudioContext, out: AudioNode, midi: number, at: number, length: number, velocity = 1) {
+  const f = hz(midi);
+  const len = Math.max(0.16, length * 0.92);
+  const scoop = Math.min(0.09, len * 0.3);
+  const end = at + len;
+  const voice = ctx.createOscillator();
+  voice.type = "sawtooth";
+  voice.frequency.setValueAtTime(f * 0.86, at);
+  voice.frequency.exponentialRampToValueAtTime(f, at + scoop);
+  voice.frequency.setValueAtTime(f, end - Math.min(0.12, len * 0.3));
+  voice.frequency.exponentialRampToValueAtTime(f * 0.9, end);
+  // Vibrato, fading in on the longer notes
+  const lfo = ctx.createOscillator();
+  lfo.frequency.value = 5.5;
+  const wobble = ctx.createGain();
+  wobble.gain.setValueAtTime(0, at);
+  wobble.gain.linearRampToValueAtTime(f * 0.012, at + Math.min(0.35, len));
+  lfo.connect(wobble).connect(voice.frequency);
+  // The mouth: opens on "mi-", widest on "-A-", closing on "-OW"
+  const mouth = ctx.createBiquadFilter();
+  mouth.type = "bandpass";
+  mouth.Q.value = 2.2;
+  mouth.frequency.setValueAtTime(Math.max(900, f * 1.6), at);
+  mouth.frequency.exponentialRampToValueAtTime(Math.max(1500, f * 2.6), at + scoop + 0.04);
+  mouth.frequency.exponentialRampToValueAtTime(Math.max(750, f * 1.25), end);
+  // Takes the buzz off, so it sounds like a voice and not a synth
+  const soft = ctx.createBiquadFilter();
+  soft.type = "lowpass";
+  soft.frequency.value = 3200;
+  const env = ctx.createGain();
+  const peak = 0.26 * velocity;
+  env.gain.setValueAtTime(0, at);
+  env.gain.linearRampToValueAtTime(peak, at + 0.035);
+  env.gain.setValueAtTime(peak * 0.85, end - Math.min(0.1, len * 0.35));
+  env.gain.exponentialRampToValueAtTime(0.001, end + 0.06);
+  voice.connect(mouth).connect(soft).connect(env).connect(out);
+  voice.start(at);
+  lfo.start(at);
+  voice.stop(end + 0.1);
+  lfo.stop(end + 0.1);
+}
+
+/** Schedules the whole tune, meowed, from `start`. Returns when it ends. */
+export function meowSong(ctx: BaseAudioContext, out: AudioNode, scene: Scene, start: number) {
+  const { beat, level, duet } = SONG[scene];
+  let t = start;
+  HAPPY_BIRTHDAY.forEach(([note, beats], i) => {
+    const lastLine = i >= HAPPY_BIRTHDAY.length - 6;
+    const d = beats * beat * (lastLine ? 1.12 : 1); // slow down into the last line
+    meowNote(ctx, out, note, t, d, level);
+    // A second, deeper cat joins in for the celebration, a little behind
+    if (duet) meowNote(ctx, out, note - 12, t + 0.02, d, 0.45);
+    t += d;
+  });
+  return t;
+}
+
 function impulse(ctx: AudioContext, seconds: number, decay: number) {
   const length = Math.floor(ctx.sampleRate * seconds);
   const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
@@ -88,9 +157,10 @@ class Score {
   private reverb!: ConvolverNode;
   private chordTimer?: ReturnType<typeof setTimeout>;
   private bellTimer?: ReturnType<typeof setTimeout>;
+  private songTimer?: ReturnType<typeof setTimeout>;
+  private choir?: GainNode;
   private chordIndex = 0;
   private melodyUntil = 0;
-  private melodyPending = true;
   playing = false;
   scene: Scene = "letters";
 
@@ -208,26 +278,37 @@ class Score {
     this.chordTimer = setTimeout(() => this.chordLoop(), spec.seconds * 1000);
   }
 
-  private melody(bright: boolean) {
-    const ctx = this.ctx!;
-    const beat = bright ? 0.5 : 0.56;
-    let t = ctx.currentTime + 0.4;
-    // Let the music box sit on top while it plays.
+  /**
+   * The cat meows the whole tune, rests a moment, and starts again, for as long
+   * as the music is on. Each run goes through its own gain node, so stopping
+   * the music silences notes that were already scheduled.
+   */
+  private songLoop() {
+    if (!this.ctx || !this.playing) return;
+    const ctx = this.ctx;
+    const choir = (this.choir = ctx.createGain());
+    choir.gain.value = 1;
+    choir.connect(this.box);
+    const start = ctx.currentTime + 0.4;
+    // Let the cat sit on top while it sings.
     this.pads.gain.cancelScheduledValues(ctx.currentTime);
-    this.pads.gain.setTargetAtTime(0.22, ctx.currentTime, 0.4);
-    HAPPY_BIRTHDAY.forEach(([note, beats], i) => {
-      const lastLine = i >= HAPPY_BIRTHDAY.length - 6;
-      const d = beats * beat * (lastLine ? 1.15 : 1); // slow down into the last line
-      this.tine(note, t, 1);
-      if (bright) this.tine(note - 12, t, 0.35);
-      t += d;
-    });
-    if (bright) {
-      // A little sparkle to finish
-      [86, 90, 93, 98].forEach((n, i) => this.tine(n, t + i * 0.09, 0.45, this.bells));
+    this.pads.gain.setTargetAtTime(0.25, ctx.currentTime, 0.4);
+    const end = meowSong(ctx, choir, this.scene, start);
+    this.melodyUntil = end + 0.5;
+    this.pads.gain.setTargetAtTime(0.5, end + 0.3, 1.2);
+    const rest = SONG[this.scene].rest;
+    this.songTimer = setTimeout(() => this.songLoop(), (end - ctx.currentTime + rest) * 1000);
+  }
+
+  private silenceSong() {
+    clearTimeout(this.songTimer);
+    if (this.choir && this.ctx) {
+      const choir = this.choir;
+      choir.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
+      setTimeout(() => choir.disconnect(), 600);
     }
-    this.melodyUntil = t + 1.5;
-    this.pads.gain.setTargetAtTime(0.5, t + 0.5, 1.2);
+    this.choir = undefined;
+    this.melodyUntil = 0;
   }
 
   // --- Public API --------------------------------------------------------
@@ -258,10 +339,7 @@ class Score {
     this.master.gain.setTargetAtTime(0.9, ctx.currentTime, 0.8);
     this.chordLoop();
     this.bellTimer = setTimeout(() => this.bell(), 2000);
-    if (this.melodyPending && this.scene !== "finale") {
-      this.melodyPending = false;
-      this.melody(this.scene === "celebrate");
-    }
+    this.songLoop();
   }
 
   stop() {
@@ -269,6 +347,7 @@ class Score {
     this.playing = false;
     clearTimeout(this.chordTimer);
     clearTimeout(this.bellTimer);
+    this.silenceSong();
     const ctx = this.ctx;
     this.master.gain.cancelScheduledValues(ctx.currentTime);
     this.master.gain.setTargetAtTime(0, ctx.currentTime, 0.3);
@@ -280,16 +359,14 @@ class Score {
   setScene(scene: Scene) {
     if (scene === this.scene) return;
     this.scene = scene;
-    if (scene === "celebrate") this.melodyPending = true;
     if (!this.playing) return;
     // Move to the new harmony straight away rather than waiting for the bar.
     clearTimeout(this.chordTimer);
     this.chordIndex = 0;
     this.chordLoop();
-    if (this.melodyPending && scene === "celebrate") {
-      this.melodyPending = false;
-      this.melody(true);
-    }
+    // Start the tune again in the new scene's tempo
+    this.silenceSong();
+    this.songLoop();
   }
 
   /** A short rising arpeggio when a letter opens. Each letter has its own. */
