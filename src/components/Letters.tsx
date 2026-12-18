@@ -107,7 +107,8 @@ function BookLabel({ from, deep, large }: { from: string; deep: string; large?: 
   // truncate's overflow clip would cut it off. The padding gives it room.
   const ink = "font-hand min-w-0 truncate pr-[0.25em]";
   if (large) {
-    const row = "flex items-baseline gap-2 border-b border-dotted border-paper-ink/25";
+    // Centred on the open letter, so the name sits under the emblem.
+    const row = "flex items-baseline justify-center gap-2 border-b border-dotted border-paper-ink/25";
     return (
       <div className="w-[min(280px,84%)] rounded-[10px] bg-paper px-4 py-3 text-left text-paper-ink">
         <div className={row}>

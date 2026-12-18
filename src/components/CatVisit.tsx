@@ -748,7 +748,7 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef, si
      * It never leaves this letter on its own. Everything it stands on
      * moves with the page if she scrolls meanwhile.
      */
-    const sign = (spot: () => DOMRect, onPress: () => void) => async ({ go, wait, hold, walkTo, plop, arrive }: Kit) => {
+    const sign = (spot: () => DOMRect, onPress: () => void) => async ({ go, wait, hold, walkTo, arrive }: Kit) => {
       let pressed = false;
       const press = () => {
         if (pressed) return;
@@ -762,9 +762,11 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef, si
         return { cx: r.left - b.left + r.width / 2, cy: r.top - b.top + r.height / 2 };
       };
       let last = rel().cy;
-      // It stands in the stamp's row, feet on the paper just under the stamp,
-      // so it never covers the buttons below. It rears up and slams both front
-      // paws down there: that is where the prints go.
+      // It stamps from below, facing away from her towards the page: its raised
+      // paws (0.16 S below the top of its box) land 30 px under the stamp's
+      // centre, where the prints go. Afterwards it hops up into the stamp's
+      // row, so it never sits over the buttons below for long.
+      const atPress = () => rel().cy + 30 - S * 0.16;
       const atRest = () => rel().cy + 30 - S * 0.95;
       const follow = () => {
         const now = rel().cy;
@@ -778,38 +780,44 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef, si
       scroller?.addEventListener("scroll", follow, { passive: true });
       try {
         const cx = rel().cx;
-        const restY = atRest();
-        feet = restY + S * 0.95;
+        const pressY = atPress();
+        feet = pressY + S * 0.95;
         rot.set(0);
         squash.set(1);
         setLetter(null);
-        if (!live.current.visible || y.get() !== restY) {
+        if (!live.current.visible || y.get() !== pressY) {
           setVisible(false);
           x.set(cx < W / 2 ? offR : offL);
-          y.set(restY);
+          y.set(pressY);
         }
         arrive();
         setVisible(true);
         await walkTo(cx - S / 2, 1.6, false);
-        await plop(0);
+        setPose("sit");
+        setFlip("none");
         say("✍︎", 900);
-        await wait(700);
-        // Rear up, paws high…
-        reachAngle.set(0);
-        setPose("reach");
+        await wait(600);
+        // Turns its back to her, rears up with both paws high…
+        setPose("back");
         setExcited(false);
-        await go(y, atRest() - S * 0.24, { type: "spring", stiffness: 380, damping: 20 });
-        await wait(380);
+        await go(y, atPress() - S * 0.22, { type: "spring", stiffness: 380, damping: 20 });
+        await wait(420);
         // …and stamp!
-        await go(y, atRest(), { duration: 0.11, ease: "easeIn" });
+        await go(y, atPress(), { duration: 0.11, ease: "easeIn" });
         press();
         puff(x.get() + S / 2);
         await go(squash, [1, 0.86, 1.03, 1], { duration: 0.34, ease: "easeOut" });
+        await wait(250);
+        // Turns round, pleased with itself, and hops up beside its work.
         setPose("sit");
         setKiss((k) => k + 1);
-        setCheer((c) => c + 1);
         say("signed ♥", 1300);
-        await hold(1500);
+        await wait(500);
+        await go(y, [y.get(), atRest() - S * 0.12, atRest()], { duration: 0.45, ease: "easeOut" });
+        feet = atRest() + S * 0.95;
+        puff(x.get() + S / 2);
+        setCheer((c) => c + 1);
+        await hold(900);
 
         // Posting it: the sealed letter, in its mouth, off to the postbox.
         const toRight = cx < W * 0.55;
