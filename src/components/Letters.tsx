@@ -103,19 +103,22 @@ export function LetterGrid({ letters, read, openId, nickname, catName, onOpen }:
 /** The Nama / Subjek label on the front of every Malaysian exercise book. */
 function BookLabel({ from, subject, deep, large }: { from: string; subject: string; deep: string; large?: boolean }) {
   const caption = "shrink-0 font-semibold tracking-[0.12em] text-paper-muted uppercase";
+  // Handwriting leans right: a last letter's tail can reach past its box, and
+  // truncate's overflow clip would cut it off. The padding gives it room.
+  const ink = "font-hand min-w-0 truncate pr-[0.25em]";
   if (large) {
     const row = "flex items-baseline gap-2 border-b border-dotted border-paper-ink/25";
     return (
       <div className="w-[min(280px,84%)] rounded-[10px] bg-paper px-4 py-3 text-left text-paper-ink">
         <div className={row}>
           <span className={`${caption} text-[10px]`}>Nama</span>
-          <span className="font-hand min-w-0 truncate text-[26px] leading-[1.25] font-bold" style={{ color: deep }}>
+          <span className={`${ink} text-[26px] leading-[1.25] font-bold`} style={{ color: deep }}>
             {from}
           </span>
         </div>
         <div className={`${row} mt-1`}>
           <span className={`${caption} text-[10px]`}>Subjek</span>
-          <span className="font-hand min-w-0 truncate text-[20px] leading-[1.25]">{subject}</span>
+          <span className={`${ink} text-[20px] leading-[1.25]`}>{subject}</span>
         </div>
       </div>
     );
@@ -124,11 +127,11 @@ function BookLabel({ from, subject, deep, large }: { from: string; subject: stri
   return (
     <div className="w-full rounded-[10px] bg-paper px-2.5 pt-1.5 pb-1 text-left text-paper-ink shadow-[0_1px_0_rgba(0,0,0,0.06)]">
       <span className={`${caption} block text-[8px] leading-[10px]`}>Nama</span>
-      <span className="font-hand line-clamp-2 block border-b border-dotted border-paper-ink/25 text-[clamp(16px,5.2vw,21px)] leading-[1.15] font-bold break-words" style={{ color: deep }}>
+      <span className="font-hand line-clamp-2 block border-b border-dotted border-paper-ink/25 pr-[0.25em] text-[clamp(16px,5.2vw,21px)] leading-[1.15] font-bold break-words" style={{ color: deep }}>
         {from}
       </span>
       <span className={`${caption} mt-1 block text-[8px] leading-[10px]`}>Subjek</span>
-      <span className="font-hand block truncate text-[clamp(15px,4.3vw,17px)] leading-[1.2]">{subject}</span>
+      <span className="font-hand block truncate pr-[0.25em] text-[clamp(15px,4.3vw,17px)] leading-[1.2]">{subject}</span>
     </div>
   );
 }
