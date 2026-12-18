@@ -195,6 +195,11 @@ export function Cat({ pose = "sit", className, pettable = true, look = 0, lookUp
         <pattern id={fur} patternUnits="userSpaceOnUse" x="-60" y="-64" width="280" height="340">
           <rect x="-60" y="-64" width="280" height="340" fill={`url(#${fur}-base)`} />
         </pattern>
+        <radialGradient id={`${fur}-patch`} cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor={PAW} stopOpacity="0.95" />
+          <stop offset="0.7" stopColor={PAW} stopOpacity="0.85" />
+          <stop offset="1" stopColor={PAW} stopOpacity="0" />
+        </radialGradient>
         <radialGradient id={sheen} cx="0.5" cy="0.5" r="0.5">
           <stop offset="0" stopColor="#fff" stopOpacity="0.09" />
           <stop offset="1" stopColor="#fff" stopOpacity="0" />
@@ -264,7 +269,7 @@ export function Cat({ pose = "sit", className, pettable = true, look = 0, lookUp
             <ellipse cx="80" cy="118" rx="30" ry="26" fill={`url(#${sheen})`} />
             {/* White bib and a white patch low on the belly, as in her photo */}
             <path d="M64 86 Q80 80 96 86 Q94 104 80 110 Q66 104 64 86Z" fill={PAW} />
-            <ellipse cx="80" cy="134" rx="17" ry="9" fill={PAW} opacity="0.92" />
+            <ellipse cx="80" cy="132" rx="15" ry="11" fill={`url(#${fur}-patch)`} />
             {/* A soft ruff of chest fur */}
             <path d="M68 84 l4 9 4 -7 4 9 4 -9 4 7 4 -9" stroke="rgb(255 255 255 / 0.1)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
             {/* Haunch line */}
@@ -465,6 +470,8 @@ function Head({ cx, cy, fur, happy, sleeping, eyeDx, eyeDy, twitch, tilt, kissin
       <path d="M70 34 L73 46 M76 32 L77.5 46 M84 32 L82.5 46 M90 34 L87 46" stroke={STRIPE} strokeWidth="2.2" strokeLinecap="round" />
       <path d="M76 47 Q80 45 84 47 L83.6 64 L76.4 64Z" fill={TAN} />
       <path d="M55 60 q-5 1.5 -9 0 M56 65 q-5 2.5 -10 2 M105 60 q5 1.5 9 0 M104 65 q5 2.5 10 2" stroke={STRIPE} strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.8" />
+      {/* Black lines running back from the outer corner of each eye, as on her */}
+      <path d="M58.5 56 q-6 -0.5 -12 -3.5 M101.5 56 q6 -0.5 12 -3.5" stroke={STRIPE} strokeWidth="2.4" strokeLinecap="round" fill="none" />
       <ellipse cx="74" cy="68.5" rx="7.5" ry="5.5" fill={MUZZLE} />
       <ellipse cx="86" cy="68.5" rx="7.5" ry="5.5" fill={MUZZLE} />
       <ellipse cx="80" cy="75" rx="7" ry="4" fill="#f6f2ea" />
@@ -488,10 +495,11 @@ function Head({ cx, cy, fur, happy, sleeping, eyeDx, eyeDy, twitch, tilt, kissin
               transition={kissing ? { duration: 1.5, times: [0, 0.3, 0.72, 1], ease: "easeInOut" } : { duration: 4.6, times: [0, 0.93, 0.965, 1], repeat: Infinity }}
               style={pivot(x, 56)}
             >
-              <ellipse cx={x} cy="56" rx="9" ry="9.4" fill="#d8c3a0" opacity="0.55" />
-              <ellipse cx={x} cy="56" rx="7" ry="7.5" fill={EYE} stroke={IRIS} strokeWidth="1.4" />
-              <motion.ellipse cx={x} cy="56" fill="#141317" initial={false} animate={{ x: eyeDx, y: eyeDy, rx: excited ? 4.8 : 2, ry: excited ? 5.6 : 5.6 }} transition={{ type: "spring", stiffness: 140, damping: 14 }} />
-              <circle cx={x - 2.4} cy="53" r="1.6" fill="#fff" opacity="0.85" />
+              <ellipse cx={x} cy="56" rx="10" ry="10.2" fill="#d8c3a0" opacity="0.55" />
+              <ellipse cx={x} cy="56" rx="8.2" ry="8.4" fill={EYE} stroke={IRIS} strokeWidth="1.2" />
+              <ellipse cx={x} cy="56" rx="8.2" ry="8.4" fill="none" stroke="#14110e" strokeWidth="1.5" />
+              <motion.ellipse cx={x} cy="56" fill="#141317" initial={false} animate={{ x: eyeDx, y: eyeDy, rx: excited ? 5.4 : 2.6, ry: 6.6 }} transition={{ type: "spring", stiffness: 140, damping: 14 }} />
+              <circle cx={x - 2.8} cy="52.6" r="1.9" fill="#fff" opacity="0.9" />
             </motion.g>
           ))}
         </g>
@@ -592,6 +600,7 @@ function Walker({ fur, sheen, happy, pace, excited }: { fur: string; sheen: stri
           <ellipse cx="135" cy="78" rx="28" ry="23" fill={`url(#${fur})`} stroke="rgb(255 255 255 / 0.12)" strokeWidth="1.2" />
           <ellipse cx="135" cy="64" rx="13" ry="7" fill="#9a8a74" opacity="0.5" />
           <path d="M127 59 L129 68 M132.5 57 L133.5 68 M138.5 57 L137.5 68 M144 59 L142 68" stroke={STRIPE} strokeWidth="1.9" strokeLinecap="round" />
+          <path d="M119.5 76.5 q-4 -0.5 -7.5 -3 M150.5 76.5 q4 -0.5 7.5 -3" stroke={STRIPE} strokeWidth="2" strokeLinecap="round" fill="none" />
           <path d="M132 69 Q135.5 67.5 139 69 L138.6 84 L132.4 84Z" fill={TAN} />
           <ellipse cx="131" cy="87.5" rx="6" ry="4.5" fill={MUZZLE} />
           <ellipse cx="140" cy="87.5" rx="6" ry="4.5" fill={MUZZLE} />
@@ -608,10 +617,10 @@ function Walker({ fur, sheen, happy, pace, excited }: { fur: string; sheen: stri
                 transition={{ duration: 3.8, times: [0, 0.92, 0.96, 1], repeat: Infinity }}
                 style={pivot(x, 76)}
               >
-                <ellipse cx={x} cy="76" rx="7.4" ry="7.9" fill="#d8c3a0" opacity="0.55" />
-                <ellipse cx={x} cy="76" rx="5.8" ry="6.4" fill={EYE} stroke={IRIS} strokeWidth="1.2" />
-                <motion.ellipse cx={x + 0.8} cy="76" fill="#141317" initial={false} animate={{ rx: excited ? 4.2 : 1.7, ry: 4.8 }} transition={{ type: "spring", stiffness: 140, damping: 14 }} />
-                <circle cx={x - 1.8} cy="73.5" r="1.3" fill="#fff" opacity="0.85" />
+                <ellipse cx={x} cy="76" rx="8.2" ry="8.6" fill="#d8c3a0" opacity="0.55" />
+                <ellipse cx={x} cy="76" rx="6.6" ry="6.9" fill={EYE} stroke="#14110e" strokeWidth="1.3" />
+                <motion.ellipse cx={x + 0.8} cy="76" fill="#141317" initial={false} animate={{ rx: excited ? 4.4 : 2.1, ry: 5.4 }} transition={{ type: "spring", stiffness: 140, damping: 14 }} />
+                <circle cx={x - 2.2} cy="73.2" r="1.5" fill="#fff" opacity="0.9" />
               </motion.g>
             ))
           )}
