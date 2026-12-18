@@ -49,8 +49,9 @@ const HOLD_AT = 0.8;
  *     off, says "hmph!", forgives her with a slow blink, and stalks off
  *   - its eyes follow wherever she touches; touch close to a sitting cat and
  *     it swats at her finger
- *   - press and hold the paper: a laser dot appears under her finger, and the
- *     cat comes running to chase it; lift the finger and it looks around, puzzled
+ *   - press and hold the paper: a glowing dot appears under her finger, and the
+ *     cat comes over, sits up and reaches out a paw to catch it, batting away;
+ *     lift the finger and it looks around, puzzled
  * And if she reads quietly for a while, it sneaks back to curl up beside her,
  * startling awake when she scrolls or touches the screen.
  */
@@ -137,6 +138,8 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
   const [laserOn, setLaserOn] = useState(false);
   const [swat, setSwat] = useState({ n: 0, dir: 1 });
   const [struggle, setStruggle] = useState(0);
+  const [reachSide, setReachSide] = useState(1);
+  const reachAngle = useMotionValue(0);
 
   const holdUntil = useRef(0);
   const interrupt = useRef<(() => void) | null>(null);
@@ -714,6 +717,13 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
 
     // --- The laser dot ----------------------------------------------------------
     let laser: { x: number; y: number } | null = null;
+    /**
+     * Her finger on the paper: the cat comes over, sits up beside it and
+     * reaches out a paw to catch it, batting away. It walks only when the
+     * finger moves well away (and settles again once it is close), so it never
+     * flickers between walking and sitting; small moves it follows with its
+     * paw and a gentle shuffle.
+     */
     const chase = async ({ wait, go, hold, walkTo }: Kit) => {
       if (!live.current.visible) {
         x.set(laser && laser.x < W / 2 ? offL : offR);
@@ -726,11 +736,9 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
       rot.set(0);
       squash.set(1);
       if (y.get() !== ground) await go(y, ground, { duration: 0.25, ease: "easeIn" });
-      let pose: Pose | null = null;
-      const pose1 = (p: Pose) => {
-        if (pose !== p) setPose((pose = p));
-      };
-      let still = 0;
+      let mode: "walk" | "reach" | null = null;
+      let side: -1 | 1 = 1;
+      let caught = 0;
       let last = performance.now();
       while (laser) {
         await wait(16);
@@ -738,40 +746,51 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
         const dt = Math.min(0.05, (now - last) / 1000);
         last = now;
         if (!laser) break;
-        const target = clamp(laser.x - S / 2, -S * 0.3, W - S * 0.7);
+        const centre = x.get() + S / 2;
+        // Which side of the cat the finger is on (with a little slack, so it doesn't flip-flop).
+        if (laser.x > centre + S * 0.12) side = 1;
+        else if (laser.x < centre - S * 0.12) side = -1;
+        // Stand just to one side of the finger, so the paw reaches up and across to it.
+        const target = clamp(laser.x - side * S * 0.22 - S / 2, -S * 0.3, W - S * 0.7);
         const d = target - x.get();
-        if (Math.abs(d) > 14) {
-          // Run for it.
-          if (pose !== "walk") {
-            setPace(3.2);
-            lastPrint = x.get();
-          }
-          pose1("walk");
+        if (mode !== "walk" && Math.abs(d) > S * 0.6) {
+          mode = "walk";
+          setPose("walk");
+          setPace(3);
+          lastPrint = x.get();
+        } else if (mode !== "reach" && (mode === null || Math.abs(d) < 6)) {
+          mode = "reach";
+          walking = false;
+          puff(x.get() + S / 2);
+          setFlip("none");
+          setPose("reach");
+          reachAngle.set(side * 20);
+        }
+        if (mode === "walk") {
+          // Trot over, easing off as it arrives.
           setFlip(d < 0 ? "mirror" : "none");
           walking = true;
-          x.set(x.get() + Math.sign(d) * Math.min(Math.abs(d), SPEED * 3.4 * dt));
-          still = 0;
-        } else {
-          // Right under it: sit, stare, wiggle… and pounce if it stays low and still.
-          walking = false;
-          if (pose !== "sit") puff(x.get() + S / 2);
-          pose1("sit");
-          setFlip("none");
-          setLook(clamp((laser.x - (x.get() + S / 2)) / 60, -1, 1));
-          setLookUp(laser.y < ground);
-          still += dt;
-          if (still > 0.9 && laser.y > ground - S * 0.6) {
-            still = -0.8;
-            say("!", 700);
-            haptic.tick();
-            await go(squash, [1, 0.86, 1], { duration: 0.25, ease: "easeInOut" });
-            void go(rot, [0, -8, 6, 0], { duration: 0.45, ease: "easeOut" });
-            await go(y, [ground, ground - 46, ground], { duration: 0.45, times: [0, 0.4, 1], ease: "easeOut" });
-            puff(x.get() + S / 2);
-          }
+          const speed = clamp(Math.abs(d) * 5, 90, SPEED * 3.4);
+          x.set(x.get() + Math.sign(d) * Math.min(Math.abs(d), speed * dt));
+          continue;
+        }
+        // Reaching: shuffle along a little, and aim the paw at the finger.
+        x.set(x.get() + d * Math.min(1, dt * 2.5));
+        setReachSide(side);
+        const sx = x.get() + ((80 + 20 * side) / 160) * S;
+        const sy = y.get() + (100 / 160) * S;
+        const aim = clamp((Math.atan2(laser.x - sx, sy - laser.y) * 180) / Math.PI, -150, 150);
+        reachAngle.set(reachAngle.get() + (aim - reachAngle.get()) * Math.min(1, dt * 10));
+        setLook(clamp((laser.x - centre) / 60, -1, 1));
+        setLookUp(laser.y < y.get() + S * 0.3);
+        // Close enough to touch: got it! (Then straight back to batting.)
+        if (Math.hypot(laser.x - sx, laser.y - sy) < S * 0.5 && now - caught > 1400) {
+          caught = now;
+          say("!", 700);
+          haptic.tick();
         }
       }
-      // The dot vanished. Where did it go?
+      // The finger's gone. Where did it go?
       walking = false;
       setExcited(false);
       setPose("sit");
@@ -921,7 +940,7 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
       interrupt.current?.();
       api.current = null;
     };
-  }, [seed, finale, reduce, scrollRef, onHiding, seekRef, x, y, rot, squash, propX, propY, dotX, dotY]);
+  }, [seed, finale, reduce, scrollRef, onHiding, seekRef, x, y, rot, squash, propX, propY, dotX, dotY, reachAngle]);
 
   // --- iPhone: keep a drag on the cat from turning into a scroll -------------
   // Safari can start scrolling (and cancel the pointer) before the drag gets far
@@ -1107,6 +1126,8 @@ export function CatVisit({ seed, finale, label, scrollRef, onHiding, seekRef }: 
               swat={swat.n}
               swatDir={swat.dir}
               struggle={struggle}
+              reachAngle={reachAngle}
+              reachSide={reachSide}
               className="h-full w-full drop-shadow-[0_6px_10px_rgba(43,42,51,0.25)]"
               label={label}
               onPet={() => {
