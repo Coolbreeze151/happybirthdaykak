@@ -77,7 +77,7 @@ Happy birthday, Kakak!`,
     from: "Ismah",
     emblem: "rocket",
     palette: ["#C3A6FF", "#6E44D9"],
-    subject: "Adventures",
+    subject: "Teknologia",
     signoff: "",
     body: `[Placeholder — Ismah's message goes here.]
 
