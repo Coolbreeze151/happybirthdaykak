@@ -8,7 +8,7 @@ import { Cat, type Pose } from "./Cat";
 
 const S = 116; // cat size, px
 const SPEED = 120; // walking speed, px per second
-const LINGER = 3; // every pause in a scene lasts this many times its written length, so the cat hangs around
+const LINGER = 2; // every pause in a scene lasts this many times its written length, so the cat hangs around
 const VISITS_KEY = "kak-cat-visits-v1";
 const TIP_KEY = "kak-cat-tip-v1";
 const LASER_TIP_KEY = "kak-cat-laser-tip-v1";
