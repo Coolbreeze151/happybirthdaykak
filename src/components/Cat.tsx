@@ -60,8 +60,8 @@ const PAW = "#ece6dc";
 const PAW_EDGE = "rgb(0 0 0 / 0.22)";
 const LEG = "#24211e";
 const STRIPE = "#14110d";
-const TAN = "#b5865a";
-const MUZZLE = "#d2b08a";
+const TAN = "#d6a874";
+const MUZZLE = "#ead2ae";
 
 /**
  * Tabby markings: short, broken silver-grey swirls, painted across the whole cat
@@ -459,7 +459,7 @@ function Head({ cx, cy, fur, happy, sleeping, eyeDx, eyeDy, twitch, tilt, kissin
       <circle cx="78.4" cy="94.4" r="0.9" fill="#fff" opacity="0.7" />
       <ellipse cx="80" cy="58" rx="35" ry="28" fill={`url(#${fur})`} stroke="rgb(255 255 255 / 0.12)" strokeWidth="1.2" />
       {/* Tabby face: the "M" on a paler forehead, a ginger nose bridge, cheek stripes */}
-      <ellipse cx="80" cy="41" rx="17" ry="9" fill="#7c6c5a" opacity="0.5" />
+      <ellipse cx="80" cy="41" rx="17" ry="9" fill="#9a8a74" opacity="0.5" />
       <path d="M70 34 L73 46 M76 32 L77.5 46 M84 32 L82.5 46 M90 34 L87 46" stroke={STRIPE} strokeWidth="2.2" strokeLinecap="round" />
       <path d="M76 47 Q80 45 84 47 L83.6 64 L76.4 64Z" fill={TAN} />
       <path d="M55 60 q-5 1.5 -9 0 M56 65 q-5 2.5 -10 2 M105 60 q5 1.5 9 0 M104 65 q5 2.5 10 2" stroke={STRIPE} strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.8" />
@@ -574,7 +574,7 @@ function Walker({ fur, sheen, happy, pace, excited }: { fur: string; sheen: stri
           <path d="M115 95 Q135 114 155 95" stroke="#8e1f2a" strokeWidth="4.5" strokeLinecap="round" fill="none" />
           <path d="M135 104 c0 -2.6 -4 -3 -4 0 c0 2.6 4 4.8 4 6.2 c0 -1.4 4 -3.6 4 -6.2 c0 -3 -4 -2.6 -4 0z" fill="#e0313f" stroke="#7a1520" strokeWidth="0.8" />
           <ellipse cx="135" cy="78" rx="28" ry="23" fill={`url(#${fur})`} stroke="rgb(255 255 255 / 0.12)" strokeWidth="1.2" />
-          <ellipse cx="135" cy="64" rx="13" ry="7" fill="#7c6c5a" opacity="0.5" />
+          <ellipse cx="135" cy="64" rx="13" ry="7" fill="#9a8a74" opacity="0.5" />
           <path d="M127 59 L129 68 M132.5 57 L133.5 68 M138.5 57 L137.5 68 M144 59 L142 68" stroke={STRIPE} strokeWidth="1.9" strokeLinecap="round" />
           <path d="M132 69 Q135.5 67.5 139 69 L138.6 84 L132.4 84Z" fill={TAN} />
           <ellipse cx="131" cy="87.5" rx="6" ry="4.5" fill={MUZZLE} />
