@@ -65,53 +65,61 @@ const TAN = "#d6a874";
 const MUZZLE = "#ead2ae";
 
 /**
- * Classic-tabby markings, as on her coat: brushy silver-grey streaks on
- * near-black fur, each one curved and tapering to a point at both ends. They
- * follow a slowly turning flow, so neighbours sweep the same way and curl into
- * swirls, and none runs from one side to the other. Here and there a patch of
- * them is warm tan. They are painted across the whole cat, so they turn with
- * each part.
+ * Classic-tabby coat, as on her: broad, soft silver-grey bands that sweep and
+ * curl over near-black fur, grizzled with fine pale hairs, with dark blotches
+ * showing between them. Each band follows a slowly turning flow for a short
+ * way and stops, so none runs from one side to the other. They are painted
+ * across the whole cat, so they turn with each part.
  *
  * The numbers come from a fixed formula, not Math.random, so the server and
- * the browser draw the same coat.
+ * the browser draw the same coat. Everything is merged into a few long paths,
+ * so a phone draws four shapes, not hundreds.
  */
 const noise = (n: number) => {
   const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return v - Math.floor(v);
 };
-const MARKS = (() => {
-  const out: { d: string; tan: boolean }[] = [];
+const COAT = (() => {
   const f = (v: number) => v.toFixed(1);
+  const flow = (x: number, y: number) => 0.9 * Math.sin(x * 0.03 + 1) + 0.9 * Math.cos(y * 0.027) + 0.5 * Math.sin((x - y) * 0.019);
+  let wide = "";
+  let core = "";
+  let tan = "";
+  let hair = "";
   let n = 0;
   let row = 0;
-  for (let gy = -60; gy < 280; gy += 5, row++) {
-    for (let gx = -60 + (row % 3) * 5; gx < 224; gx += 15) {
-      const cx = gx + (noise(++n) - 0.5) * 8;
-      const cy = gy + (noise(++n) - 0.5) * 4;
-      // Silver bands that wander and curl, with dark fur showing between them
-      const band = Math.sin(cy * 0.085 + 2.4 * Math.sin(cx * 0.033 + 0.6) + 1.4 * Math.cos(cy * 0.021 + cx * 0.012));
-      if (band + (noise(++n) - 0.5) * 0.7 < -0.2) continue;
-      // The flow the fur follows here
-      const turn = 0.75 * Math.sin(cx * 0.034 + 1) + 0.8 * Math.cos(cy * 0.029) + 0.4 * Math.sin((cx + cy) * 0.021);
-      const len = 14 + noise(++n) * 14;
-      const bend = (noise(++n) - 0.5) * 7;
-      const thick = 1.8 + noise(++n) * 2.2;
-      const tan = noise(Math.floor(cx / 58) * 31 + Math.floor(cy / 52) * 17 + 5) > 0.93;
-      const dx = Math.cos(turn);
-      const dy = Math.sin(turn);
-      const x0 = cx - (dx * len) / 2;
-      const y0 = cy - (dy * len) / 2;
-      const x1 = cx + (dx * len) / 2;
-      const y1 = cy + (dy * len) / 2;
-      // Two curves between the same ends, one bowed further out: a tapered streak
-      const ax = cx - dy * (bend + thick);
-      const ay = cy + dx * (bend + thick);
-      const bx = cx - dy * (bend - thick);
-      const by = cy + dx * (bend - thick);
-      out.push({ d: `M${f(x0)} ${f(y0)} Q${f(ax)} ${f(ay)} ${f(x1)} ${f(y1)} Q${f(bx)} ${f(by)} ${f(x0)} ${f(y0)}Z`, tan });
+  for (let gy = -60; gy < 280; gy += 17, row++) {
+    for (let gx = -60 + (row % 2) * 14; gx < 224; gx += 28) {
+      // Leave some gaps, so dark blotches show between the bands
+      if (noise(++n) < 0.3) continue;
+      let x = gx + (noise(++n) - 0.5) * 14;
+      let y = gy + (noise(++n) - 0.5) * 8;
+      const steps = 5 + Math.floor(noise(++n) * 6);
+      const side = noise(++n) > 0.5 ? 1 : -1;
+      const pts: [number, number][] = [[x, y]];
+      for (let k = 0; k < steps; k++) {
+        const a = flow(x, y) + side * 0.12 * k;
+        x += Math.cos(a) * 5;
+        y += Math.sin(a) * 5;
+        pts.push([x, y]);
+      }
+      const d = "M" + pts.map(([px, py]) => `${f(px)} ${f(py)}`).join(" L");
+      if (noise(Math.floor(gx / 60) * 13 + Math.floor(gy / 50) * 7 + 3) > 0.86) tan += d;
+      else wide += d;
+      if (steps > 7) core += d;
+      // Fine pale hairs along the band, lying with the flow
+      for (const [px, py] of pts) {
+        for (let h = 0; h < 2; h++) {
+          const hx = px + (noise(++n) - 0.5) * 9;
+          const hy = py + (noise(++n) - 0.5) * 9;
+          const a = flow(hx, hy) + (noise(++n) - 0.5) * 0.5;
+          const l = 2.5 + noise(++n) * 3;
+          hair += `M${f(hx)} ${f(hy)} l${f(Math.cos(a) * l)} ${f(Math.sin(a) * l)}`;
+        }
+      }
     }
   }
-  return out;
+  return { wide, core, tan, hair };
 })();
 const pivot = (x: number, y: number) => ({ transformBox: "view-box", originX: `${x}px`, originY: `${y}px` }) as const;
 
@@ -238,14 +246,18 @@ export function Cat({ pose = "sit", className, pettable = true, look = 0, lookUp
           <stop offset="0" stopColor={FUR[0]} />
           <stop offset="1" stopColor={FUR[1]} />
         </radialGradient>
+        <filter id={`${fur}-soft`} filterUnits="userSpaceOnUse" x="-70" y="-74" width="300" height="360">
+          <feGaussianBlur stdDeviation="1.6" />
+        </filter>
         {/* Tabby fur: every url(#fur) fill gets the swirled bands */}
         <pattern id={fur} patternUnits="userSpaceOnUse" x="-60" y="-64" width="280" height="340">
           <rect x="-60" y="-64" width="280" height="340" fill={`url(#${fur}-base)`} />
-          <g>
-            {MARKS.map((m) => (
-              <path key={m.d} d={m.d} fill={m.tan ? BAND_TAN : BAND} opacity={0.45} />
-            ))}
+          <g filter={`url(#${fur}-soft)`} fill="none" strokeLinecap="round" strokeLinejoin="round">
+            <path d={COAT.wide} stroke={BAND} strokeWidth="8" opacity="0.42" />
+            <path d={COAT.tan} stroke={BAND_TAN} strokeWidth="8" opacity="0.5" />
+            <path d={COAT.core} stroke="#c9c2b6" strokeWidth="3.2" opacity="0.28" />
           </g>
+          <path d={COAT.hair} stroke="#e2dccf" strokeWidth="0.8" strokeLinecap="round" opacity="0.36" fill="none" />
         </pattern>
         <radialGradient id={sheen} cx="0.5" cy="0.5" r="0.5">
           <stop offset="0" stopColor="#fff" stopOpacity="0.09" />
